@@ -5,6 +5,7 @@ import { Signup } from "./pages/Signup";
 import { RoleSetup } from "./pages/RoleSetup";
 import { DriverDashboard } from "./pages/DriverDashboard";
 import { ShipperDashboard } from "./pages/ShipperDashboard";
+import { AdminDashboard } from "./pages/AdminDashboard";
 import { Spinner } from "./components/Spinner";
 
 type AuthPage = "login" | "signup";
@@ -22,7 +23,7 @@ function App() {
             <Spinner size="lg" />
           </div>
           <p className="text-sm text-[rgb(var(--muted))]">
-            Loading ReturnRoute...
+            Loading Vahan Setu...
           </p>
         </div>
       </div>
@@ -58,6 +59,10 @@ function App() {
   }
 
   // All good — show dashboard
+  if (profile.role === "admin") {
+    return <AdminDashboard profile={profile} onLogout={logout} />;
+  }
+
   if (profile.role === "driver")
     return (
       <DriverDashboard
@@ -66,6 +71,7 @@ function App() {
         onProfileUpdate={refetchProfile}
       />
     );
+
   return (
     <ShipperDashboard
       profile={profile}

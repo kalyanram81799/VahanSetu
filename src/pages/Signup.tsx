@@ -4,7 +4,7 @@ import { Spinner } from "../components/Spinner";
 import { DarkToggle } from "../components/DarkToggle";
 import { useTheme } from "../hooks/useTheme";
 
-type Role = "driver" | "shipper";
+type Role = "driver" | "shipper" | "admin";
 
 interface Props {
   onGoLogin: () => void;
@@ -17,6 +17,7 @@ export function Signup({ onGoLogin }: Props) {
   const [phone, setPhone] = useState("");
   const [password, setPassword] = useState("");
   const [showPass, setShowPass] = useState(false);
+  const [adminCode, setAdminCode] = useState("");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   const { dark, toggle } = useTheme();
@@ -24,7 +25,7 @@ export function Signup({ onGoLogin }: Props) {
   function handleStep1(e: React.FormEvent) {
     e.preventDefault();
     if (!role) {
-      setError("Please select Driver or Shipper.");
+      setError("Please select a role.");
       return;
     }
     if (!fullName.trim()) {
@@ -44,6 +45,14 @@ export function Signup({ onGoLogin }: Props) {
     if (password.length < 6) {
       setError("Password must be at least 6 characters.");
       return;
+    }
+
+    if (role === "admin") {
+      const adminSecret = import.meta.env.VITE_ADMIN_SECRET || "";
+      if (!adminCode || adminCode !== adminSecret) {
+        setError("Invalid admin access code.");
+        return;
+      }
     }
 
     setLoading(true);
@@ -121,7 +130,7 @@ export function Signup({ onGoLogin }: Props) {
         <div className="relative text-white text-center">
           <div className="text-7xl mb-6">🚛</div>
           <h1 className="font-display text-5xl font-bold mb-4">
-            Join ReturnRoute
+            Join Vahan Setu
           </h1>
           <p className="text-brand-100 text-lg max-w-sm leading-relaxed">
             Whether you're a driver looking for loads or a shipper moving cargo
@@ -166,7 +175,7 @@ export function Signup({ onGoLogin }: Props) {
             <div className="inline-flex items-center justify-center w-12 h-12 rounded-2xl bg-brand-500 shadow-lg mb-2">
               <span className="text-xl">🚛</span>
             </div>
-            <h1 className="font-display text-2xl font-bold">ReturnRoute</h1>
+            <h1 className="font-display text-2xl font-bold">Vahan Setu</h1>
           </div>
 
           {/* Step indicator */}
@@ -222,6 +231,12 @@ export function Signup({ onGoLogin }: Props) {
                           icon: "📦",
                           title: "Shipper",
                           desc: "Post loads, track delivery",
+                        },
+                        {
+                          id: "admin" as Role,
+                          icon: "🛠️",
+                          title: "Admin",
+                          desc: "Manage users and ratings",
                         },
                       ].map((r) => (
                         <button
@@ -291,14 +306,24 @@ export function Signup({ onGoLogin }: Props) {
               <>
                 <div className="flex items-center gap-3 mb-1">
                   <span className="text-2xl">
-                    {role === "driver" ? "🚛" : "📦"}
+                    {role === "driver"
+                      ? "🚛"
+                      : role === "shipper"
+                        ? "📦"
+                        : "🛠️"}
                   </span>
                   <h2 className="font-display text-2xl font-bold">
-                    {role === "driver" ? "Driver Account" : "Shipper Account"}
+                    {role === "driver"
+                      ? "Driver Account"
+                      : role === "shipper"
+                        ? "Shipper Account"
+                        : "Admin Account"}
                   </h2>
                 </div>
                 <p className="text-sm text-[rgb(var(--muted))] mb-6">
-                  Set your password
+                  {role === "admin"
+                    ? "Admin accounts are used to manage users and ratings"
+                    : "Set your password"}
                 </p>
 
                 {/* Summary of step 1 */}
@@ -353,6 +378,27 @@ export function Signup({ onGoLogin }: Props) {
                       </p>
                     )}
                   </div>
+
+                  {role === "admin" && (
+                    <div>
+                      <label className="block text-sm font-medium mb-2">
+                        Admin access code{" "}
+                        <span className="text-red-400">*</span>
+                      </label>
+                      <input
+                        type="text"
+                        value={adminCode}
+                        onChange={(e) => setAdminCode(e.target.value)}
+                        placeholder="Enter secret code"
+                        className="input-field"
+                        disabled={loading}
+                      />
+                      <p className="text-xs text-[rgb(var(--muted))] mt-1">
+                        This code is set in the app environment and is required
+                        to create an admin account.
+                      </p>
+                    </div>
+                  )}
 
                   {error && (
                     <div className="bg-red-50 dark:bg-red-900/20 border border-red-200 dark:border-red-800 text-red-600 dark:text-red-400 text-sm px-4 py-3 rounded-xl flex items-start gap-2">

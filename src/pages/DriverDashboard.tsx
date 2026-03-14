@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef } from "react";
-import { supabase, Load, UserProfile } from "../lib/supabase";
+import { supabase, Load, Rating, UserProfile } from "../lib/supabase";
 import {
   INDIA_CITIES,
   findClosestCity,
@@ -43,6 +43,14 @@ export function DriverDashboard({
   const [history, setHistory] = useState<Load[]>([]);
   const [selectedLoad, setSelectedLoad] = useState<Load | null>(null);
   const [driverPos, setDriverPos] = useState<[number, number] | null>(null);
+
+  const [ratingsByLoad, setRatingsByLoad] = useState<Record<string, Rating>>(
+    {},
+  );
+  const [ratingSummary, setRatingSummary] = useState<{
+    avg: number;
+    count: number;
+  } | null>(null);
   const [loadingLoads, setLoadingLoads] = useState(true);
   const [accepting, setAccepting] = useState(false);
   const [shipperProfile, setShipperProfile] = useState<UserProfile | null>(
@@ -124,6 +132,43 @@ export function DriverDashboard({
     };
   }, [driverCity]); // refetch when driver city changes
 
+  async function fetchRatingSummary() {
+    const { data } = await supabase
+      .from("ratings")
+      .select("rating")
+      .eq("driver_id", profile.id);
+
+    if (!data) {
+      setRatingSummary(null);
+      return;
+    }
+
+    const count = data.length;
+    const avg = count
+      ? data.reduce((sum, item) => sum + (item.rating || 0), 0) / count
+      : 0;
+
+    setRatingSummary({ avg, count });
+  }
+
+  async function fetchRatingsForHistory(loadIds: string[]) {
+    if (loadIds.length === 0) {
+      setRatingsByLoad({});
+      return;
+    }
+
+    const { data } = await supabase
+      .from("ratings")
+      .select("*")
+      .in("load_id", loadIds);
+
+    const map: Record<string, Rating> = {};
+    (data || []).forEach((rating) => {
+      map[rating.load_id] = rating;
+    });
+    setRatingsByLoad(map);
+  }
+
   async function fetchLoads() {
     setLoadingLoads(true);
     const { data: avail } = await supabase
@@ -158,7 +203,13 @@ export function DriverDashboard({
       .order("created_at", { ascending: false });
     setLoads(filtered);
     setMyLoad(mine || null);
-    setHistory(hist || []);
+    const historyLoads = hist || [];
+    setHistory(historyLoads);
+
+    // Fetch driver ratings for the history and summary
+    await fetchRatingsForHistory(historyLoads.map((l) => l.id));
+    await fetchRatingSummary();
+
     setLoadingLoads(false);
   }
 
@@ -321,6 +372,11 @@ export function DriverDashboard({
               {tab === "history" && "Delivery History"}
               {tab === "profile" && "Your Profile"}
             </h1>
+            {ratingSummary ? (
+              <div className="ml-4 px-3 py-1 rounded-full bg-amber-100 dark:bg-amber-900/30 text-amber-700 dark:text-amber-400 text-xs font-semibold">
+                ⭐ {ratingSummary.avg.toFixed(1)} ({ratingSummary.count})
+              </div>
+            ) : null}
             {myLoad && (
               <div className="ml-4 px-3 py-1 rounded-full bg-brand-100 dark:bg-brand-900/30 text-brand-700 dark:text-brand-400 text-xs font-semibold">
                 Load Active
@@ -646,6 +702,34 @@ export function DriverDashboard({
                                 return `Shipper ID: ${load.shipper_id.slice(0, 8)}`;
                               })()}
                             </p>
+                          </div>
+                        )}
+
+                        {/* Rating received */}
+                        {ratingsByLoad[load.id] && (
+                          <div className="p-2 rounded-lg bg-zinc-50 dark:bg-zinc-800 mt-2">
+                            <p className="text-xs text-[rgb(var(--muted))] mb-1">
+                              Rating
+                            </p>
+                            <div className="flex items-center gap-2">
+                              <span className="text-sm font-semibold">
+                                {Array.from({ length: 5 }).map((_, idx) => (
+                                  <span key={idx}>
+                                    {idx < ratingsByLoad[load.id].rating
+                                      ? "⭐"
+                                      : "☆"}
+                                  </span>
+                                ))}
+                              </span>
+                              <span className="text-xs text-[rgb(var(--muted))]">
+                                ({ratingsByLoad[load.id].rating}/5)
+                              </span>
+                            </div>
+                            {ratingsByLoad[load.id].comment && (
+                              <p className="text-xs text-[rgb(var(--muted))] mt-1">
+                                “{ratingsByLoad[load.id].comment}”
+                              </p>
+                            )}
                           </div>
                         )}
                       </div>

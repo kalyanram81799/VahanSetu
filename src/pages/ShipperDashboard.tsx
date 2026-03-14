@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from "react";
-import { supabase, Load, UserProfile } from "../lib/supabase";
+import { supabase, Load, Rating, UserProfile } from "../lib/supabase";
 import { Sidebar } from "../components/Sidebar";
 import { MapView } from "../components/MapView";
 import { Spinner } from "../components/Spinner";
@@ -84,6 +84,22 @@ export function ShipperDashboard({
     };
   }, []);
 
+  async function fetchRatings(loadIds: string[]) {
+    if (loadIds.length === 0) {
+      setRatingsByLoad({});
+      return;
+    }
+    const { data } = await supabase
+      .from("ratings")
+      .select("*")
+      .in("load_id", loadIds);
+    const ratingsMap: Record<string, Rating> = {};
+    (data || []).forEach((r) => {
+      ratingsMap[r.load_id] = r;
+    });
+    setRatingsByLoad(ratingsMap);
+  }
+
   async function fetchMyLoads() {
     setLoadingLoads(true);
     const { data } = await supabase
@@ -91,8 +107,13 @@ export function ShipperDashboard({
       .select("*")
       .eq("shipper_id", profile.id)
       .order("created_at", { ascending: false });
-    setLoads(data || []);
+
+    const loadsData = data || [];
+    setLoads(loadsData);
     setLoadingLoads(false);
+
+    // Fetch any existing ratings for these loads
+    await fetchRatings(loadsData.map((l) => l.id));
   }
 
   function handleCitySearch(value: string, type: "pickup" | "drop") {
@@ -207,6 +228,22 @@ export function ShipperDashboard({
     Record<string, UserProfile>
   >({});
 
+  // ratings keyed by load ID
+  const [ratingsByLoad, setRatingsByLoad] = useState<Record<string, Rating>>(
+    {},
+  );
+  const [ratingDrafts, setRatingDrafts] = useState<
+    Record<
+      string,
+      {
+        score: number;
+        comment: string;
+        submitting: boolean;
+        open?: boolean;
+      }
+    >
+  >({});
+
   async function fetchDriver(id: string) {
     if (driverProfiles[id]) return; // already fetched
     const { data } = await supabase
@@ -234,6 +271,58 @@ export function ShipperDashboard({
       .eq("id", load.id);
     if (error) toast("Failed to cancel: " + error.message, "error");
     else toast("Load cancelled", "success");
+  }
+
+  function toggleRatingForm(loadId: string) {
+    setRatingDrafts((prev) => {
+      const existing = prev[loadId] || {
+        score: 5,
+        comment: "",
+        submitting: false,
+        open: false,
+      };
+      return {
+        ...prev,
+        [loadId]: { ...existing, open: !existing.open },
+      };
+    });
+  }
+
+  async function submitRating(load: Load, score: number, comment: string) {
+    if (!load.driver_id) {
+      toast("Cannot rate a load without an assigned driver", "error");
+      return;
+    }
+
+    setRatingDrafts((prev) => ({
+      ...prev,
+      [load.id]: { ...prev[load.id], submitting: true },
+    }));
+
+    const { error } = await supabase.from("ratings").insert({
+      load_id: load.id,
+      driver_id: load.driver_id,
+      shipper_id: profile.id,
+      rating: score,
+      comment: comment.trim() || null,
+    });
+
+    if (error) {
+      toast("Failed to submit rating: " + error.message, "error");
+      console.error(error);
+    } else {
+      toast("Rating submitted!", "success");
+      await fetchRatings([load.id]);
+      setRatingDrafts((prev) => ({
+        ...prev,
+        [load.id]: { ...prev[load.id], open: false },
+      }));
+    }
+
+    setRatingDrafts((prev) => ({
+      ...prev,
+      [load.id]: { ...prev[load.id], submitting: false },
+    }));
   }
 
   return (
@@ -650,6 +739,122 @@ export function ShipperDashboard({
                               {driverProfiles[load.driver_id].truck_number}
                             </p>
                           )}
+
+                          {/* Rating */}
+                          <div className="mt-3 border-t border-zinc-200 dark:border-zinc-700 pt-3">
+                            <p className="text-xs text-[rgb(var(--muted))] mb-1">
+                              Your Rating
+                            </p>
+                            {ratingsByLoad[load.id] ? (
+                              <div className="flex flex-col gap-1">
+                                <div className="text-sm font-semibold">
+                                  {Array.from({ length: 5 }).map((_, idx) => (
+                                    <span key={idx}>
+                                      {idx < ratingsByLoad[load.id].rating
+                                        ? "⭐"
+                                        : "☆"}
+                                    </span>
+                                  ))}
+                                </div>
+                                {ratingsByLoad[load.id].comment && (
+                                  <p className="text-xs text-[rgb(var(--muted))]">
+                                    {ratingsByLoad[load.id].comment}
+                                  </p>
+                                )}
+                              </div>
+                            ) : (
+                              <div>
+                                {!ratingDrafts[load.id]?.open ? (
+                                  <button
+                                    onClick={() => toggleRatingForm(load.id)}
+                                    className="text-sm text-brand-600 hover:underline"
+                                  >
+                                    Rate driver
+                                  </button>
+                                ) : (
+                                  <div className="space-y-2">
+                                    <div className="flex items-center gap-2">
+                                      {Array.from({ length: 5 }).map(
+                                        (_, idx) => {
+                                          const score = idx + 1;
+                                          const selected =
+                                            ratingDrafts[load.id]?.score >=
+                                            score;
+                                          return (
+                                            <button
+                                              key={score}
+                                              type="button"
+                                              onClick={() =>
+                                                setRatingDrafts((prev) => ({
+                                                  ...prev,
+                                                  [load.id]: {
+                                                    ...prev[load.id],
+                                                    score,
+                                                  },
+                                                }))
+                                              }
+                                              className={`text-2xl ${
+                                                selected
+                                                  ? "text-amber-500"
+                                                  : "text-zinc-400"
+                                              }`}
+                                            >
+                                              ★
+                                            </button>
+                                          );
+                                        },
+                                      )}
+                                    </div>
+                                    <textarea
+                                      value={
+                                        ratingDrafts[load.id]?.comment || ""
+                                      }
+                                      onChange={(e) =>
+                                        setRatingDrafts((prev) => ({
+                                          ...prev,
+                                          [load.id]: {
+                                            ...prev[load.id],
+                                            comment: e.target.value,
+                                          },
+                                        }))
+                                      }
+                                      className="w-full input-field resize-none"
+                                      rows={2}
+                                      placeholder="Leave a comment (optional)"
+                                    />
+                                    <div className="flex items-center gap-2">
+                                      <button
+                                        onClick={() =>
+                                          submitRating(
+                                            load,
+                                            ratingDrafts[load.id]?.score || 5,
+                                            ratingDrafts[load.id]?.comment ||
+                                              "",
+                                          )
+                                        }
+                                        disabled={
+                                          ratingDrafts[load.id]?.submitting
+                                        }
+                                        className="btn-primary text-sm flex-1"
+                                      >
+                                        {ratingDrafts[load.id]?.submitting
+                                          ? "Submitting..."
+                                          : "Submit Rating"}
+                                      </button>
+                                      <button
+                                        onClick={() =>
+                                          toggleRatingForm(load.id)
+                                        }
+                                        className="btn-secondary text-sm"
+                                      >
+                                        Cancel
+                                      </button>
+                                    </div>
+                                  </div>
+                                )}
+                              </div>
+                            )}
+                          </div>
                         </div>
                       )}
                     </div>

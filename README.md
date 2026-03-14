@@ -1,175 +1,67 @@
-<<<<<<< HEAD
-# return-trip
+# 🚛 Vahan Setu — Return Trip Optimization System
 
-# Return Trip Optimization System 🚚
-
-A full-stack logistics platform that connects **Drivers** and **Shippers** to reduce empty return trips using real-time load matching and map-based tracking.
-
-The goal of this system is to improve transport efficiency by allowing drivers to pick up return loads near their current location instead of traveling empty.
+A logistics platform connecting Drivers and Shippers to reduce empty return trips using real-time load matching and map-based tracking.
 
 ---
 
-## 🚀 Features
+## 🚀 What’s New in This Version
 
-### 🔐 Authentication
+✅ **Admin role added** (for project operator)
 
-* Secure session handling
-* Protected routes
-* Role-based access (Driver / Shipper)
+- Admins can view and delete drivers/ shippers
+- Admin can view driver rating summaries
 
-### 👤 Role-Based Dashboards
+✅ **Driver rating system**
 
-* Users select their role after login
-* Separate dashboards for Drivers and Shippers
-
-### 🚛 Driver Features
-
-* View available loads on interactive map
-* Accept nearby loads
-* Real-time load status updates
-* Track pickup → drop route
-* View completed trips
-* Earnings overview
-
-### 📦 Shipper Features
-
-* Post new loads
-* Select pickup & drop locations on map
-* Track assigned driver
-* Monitor load status
-* View load history
-
-### 🗺 Map Integration
-
-* Built using **Leaflet.js**
-* OpenStreetMap tiles (no API key required)
-* India-focused view
-* Real-time marker updates
-* Route visualization
-
-### ⚡ Real-Time Updates
-
-* Powered by Supabase Realtime
-* Instant load assignment sync
-* Live dashboard refresh
-* Status updates without reload
+- After a load is delivered, shippers can rate drivers (1-5 stars + comment)
+- Ratings appear on driver dashboard (average + per-load details)
 
 ---
 
 ## 🛠 Tech Stack
 
-**Frontend**
-
-* React (Vite)
-* TypeScript
-* Tailwind CSS
-* Leaflet.js
-
-**Backend**
-
-* Supabase
-
-  * PostgreSQL Database
-  * Authentication
-  * Realtime subscriptions
-  * Row Level Security (RLS)
-
-**Map Provider**
-
-* OpenStreetMap
-
----
-
-## 📂 Project Structure
-
-```
-src/
- ├── lib/
- │    └── supabase.ts
- ├── pages/
- │    ├── Login.tsx
- │    ├── RoleSelect.tsx
- │    ├── DriverDashboard.tsx
- │    └── ShipperDashboard.tsx
- ├── components/
- ├── hooks/
- └── App.tsx
-```
-
----
-
-## 🗄 Database Schema
-
-### users
-
-* id (uuid, references auth.users)
-* role (driver | shipper)
-* full_name
-* phone
-* created_at
-
-### loads
-
-* id (uuid)
-* shipper_id
-* driver_id (nullable)
-* pickup_lat
-* pickup_lng
-* drop_lat
-* drop_lng
-* status (available | assigned | in_transit | delivered)
-* price
-* created_at
-
-Row Level Security ensures:
-
-* Drivers see available loads
-* Shippers see only their loads
-* Only assigned drivers can update their loads
+- React + TypeScript + Vite
+- Tailwind CSS for styling
+- Supabase for database + realtime
+- Leaflet.js for maps (OpenStreetMap tiles)
 
 ---
 
 ## ⚙️ Environment Variables
 
-Create a `.env` file in the root directory:
+Create a `.env` file in the project root (do not commit this file):
 
-```
-VITE_SUPABASE_URL=your_project_url
-VITE_SUPABASE_ANON_KEY=your_anon_key
+```bash
+VITE_SUPABASE_URL=your_supabase_url
+VITE_SUPABASE_ANON_KEY=your_supabase_anon_key
+VITE_ADMIN_SECRET=some-secret-code
 ```
 
-Do not commit this file to GitHub.
+`VITE_ADMIN_SECRET` is used to protect admin signups (only people who know the secret can create an admin account).
 
 ---
 
-## 🔧 Supabase Setup
+## 🗄 Database Setup
 
-1. Create a new Supabase project.
-2. Go to **Authentication → URL Configuration**
+Run the SQL in `supabase-setup.sql` inside the Supabase SQL editor. It creates:
 
-   * Set Site URL to:
-
-     ```
-     http://localhost:5173
-     ```
-   * Add same URL to Redirect URLs.
-3. Enable Email provider under Authentication.
-4. Create the required database tables.
-5. Enable Row Level Security and add policies.
+- `users` (drivers, shippers, and admin)
+- `loads` (posted loads & status)
+- `ratings` (shipper ratings for drivers)
 
 ---
 
-## ▶️ Running Locally
+## ▶️ Run Locally
 
 Install dependencies:
 
-```
+```bash
 npm install
 ```
 
-Start development server:
+Start dev server:
 
-```
+```bash
 npm run dev
 ```
 
@@ -177,57 +69,31 @@ Open in browser:
 
 ```
 http://localhost:5173
-=======
-# 🚛 ReturnRoute — Return Trip Optimization System
-
-A logistics platform connecting Drivers and Shippers to reduce empty return trips using real-time load matching and map-based tracking.
-
----
-
-## 🚀 Quick Start
-
-### 1. Install dependencies
-```bash
-npm install
-```
-
-### 2. Set up environment variables
-```bash
-cp .env.example .env
-```
-Edit `.env` with your Supabase credentials.
-
-### 3. Run locally
-```bash
-npm run dev
 ```
 
 ---
 
-## ☁️ Supabase Setup (Step by Step)
+## 🧠 Admin Login (Operator Access)
 
-### Step 1: Create Supabase Project
-1. Go to [supabase.com](https://supabase.com)
-2. Click **New Project**
-3. Choose a name and password, select a region close to India
+1. Set `VITE_ADMIN_SECRET` in your `.env`.
+2. Sign up and choose the **Admin** role.
+3. Enter the secret code when prompted.
 
-### Step 2: Configure Authentication
-1. Go to **Authentication → URL Configuration**
-2. Set **Site URL**: `http://localhost:5173` (for dev) or your deployed URL
-3. Add **Redirect URLs**: `http://localhost:5173`, `http://localhost:5173/**`
-4. Go to **Authentication → Email** → Enable **Magic Link**
-5. (Optional) Under **SMTP Settings**: Leave as default to use Supabase's built-in email (works out of the box, no external provider needed)
+Admin users can then manage (delete) driver and shipper accounts from the Admin Dashboard.
 
 ### Step 3: Run SQL Schema
+
 1. Go to **SQL Editor** in Supabase dashboard
 2. Paste the contents of `supabase-setup.sql`
 3. Click **Run**
 
 ### Step 4: Enable Realtime
+
 1. Go to **Database → Replication**
 2. Enable the `loads` table for realtime
 
 ### Step 5: Get credentials
+
 1. Go to **Settings → API**
 2. Copy:
    - **Project URL** → `VITE_SUPABASE_URL`
@@ -265,15 +131,16 @@ src/
 ---
 
 <<<<<<< HEAD
+
 ## 📌 Design Approach
 
 The UI follows a clean, modern SaaS style inspired by minimal dashboard systems.
 Focus areas:
 
-* Clarity
-* Smooth interactions
-* Responsive layout
-* Real-time feedback
+- Clarity
+- Smooth interactions
+- Responsive layout
+- Real-time feedback
 
 ---
 
@@ -285,11 +152,10 @@ This project demonstrates how real-time technologies and map integrations can op
 
 ## 📈 Future Improvements
 
-
-* Driver rating system
-* Push notifications
-* Admin dashboard
-* Route optimization algorithms
+- Driver rating system
+- Push notifications
+- Admin dashboard
+- Route optimization algorithms
 
 ---
 
@@ -297,16 +163,18 @@ This project demonstrates how real-time technologies and map integrations can op
 
 This project is built for academic and demonstration purposes.
 
-
 =======
+
 ## ✨ Features
 
 ### 🔐 Authentication
+
 - Supabase Magic Link (email OTP) — no password needed
 - Session persisted across refreshes
 - Protected routes based on auth state
 
 ### 🚛 Driver Dashboard
+
 - **Find Loads**: Interactive Leaflet map centered on India showing available loads
 - **Accept Load**: One-click to claim a load; real-time sync removes it from others
 - **Live Tracking**: Simulated GPS tracking with smooth marker movement
@@ -314,12 +182,14 @@ This project is built for academic and demonstration purposes.
 - **Earnings**: Summary of total earnings and trip stats
 
 ### 📦 Shipper Dashboard
+
 - **Post Load**: Type city name for auto-suggestions OR click directly on the map
 - **Track**: See assigned drivers on the map
 - **Mark Delivered**: Update load status when complete
 - **History**: View all past shipments with spend summary
 
 ### 🗺️ Map Features
+
 - Leaflet + OpenStreetMap (no API key!)
 - India-centered view
 - Custom emoji markers for pickup, drop, driver
@@ -327,6 +197,7 @@ This project is built for academic and demonstration purposes.
 - Click-to-set pickup/drop (shipper)
 
 ### ⚡ Real-time
+
 - Supabase Realtime subscriptions
 - When a driver accepts a load → instantly disappears from all other drivers
 - Live status updates across dashboards
@@ -334,6 +205,7 @@ This project is built for academic and demonstration purposes.
 ---
 
 ## 🎨 Design
+
 - **Dark/Light mode** with system preference detection
 - **Glassmorphism** cards and sidebar
 - **DM Sans** + **Syne** typography
@@ -345,31 +217,35 @@ This project is built for academic and demonstration purposes.
 
 ## 🛠️ Tech Stack
 
-| Layer | Tech |
-|-------|------|
-| Frontend | React 18 + Vite + TypeScript |
-| Styling | Tailwind CSS v3 |
-| Backend | Supabase (PostgreSQL + Auth + Realtime) |
-| Maps | Leaflet.js + OpenStreetMap |
-| Fonts | Google Fonts (DM Sans, Syne) |
+| Layer    | Tech                                    |
+| -------- | --------------------------------------- |
+| Frontend | React 18 + Vite + TypeScript            |
+| Styling  | Tailwind CSS v3                         |
+| Backend  | Supabase (PostgreSQL + Auth + Realtime) |
+| Maps     | Leaflet.js + OpenStreetMap              |
+| Fonts    | Google Fonts (DM Sans, Syne)            |
 
 ---
 
 ## ⚠️ Common Issues
 
 **Magic link email not received?**
+
 - Check spam folder
 - Wait 60 seconds between attempts (Supabase rate limits)
 - Ensure Site URL is set correctly in Supabase Auth settings
 
 **Map not loading?**
+
 - Ensure you included Leaflet CSS in `index.html` (already included)
 - Check browser console for errors
 
 **RLS policy errors?**
+
 - Make sure you ran the full `supabase-setup.sql`
 - Verify your user exists in `public.users` before posting loads
 
 **"Missing env variables" error?**
+
 - Copy `.env.example` to `.env` and fill in your Supabase credentials
->>>>>>> 1fe961a (added return trip project)
+  > > > > > > > 1fe961a (added return trip project)

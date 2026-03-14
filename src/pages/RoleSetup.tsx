@@ -9,8 +9,30 @@ interface Props {
 
 export function RoleSetup({ profile, onComplete }: Props) {
   const isDriver = profile.role === "driver";
+  const isAdmin = profile.role === "admin";
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
+
+  // Admins do not need additional profile info
+  if (isAdmin) {
+    return (
+      <div className="min-h-screen flex items-center justify-center bg-gradient-to-br from-zinc-50 to-zinc-100 dark:from-zinc-950 dark:to-zinc-900 p-6">
+        <div className="w-full max-w-lg animate-slide-up">
+          <div className="glass-card p-8 text-center">
+            <h1 className="font-display text-3xl font-bold mb-2">
+              Admin Account
+            </h1>
+            <p className="text-[rgb(var(--muted))] mb-6">
+              Your admin account is ready. Continue to the dashboard.
+            </p>
+            <button onClick={onComplete} className="btn-primary w-full">
+              Continue →
+            </button>
+          </div>
+        </div>
+      </div>
+    );
+  }
 
   // Driver fields
   const [truckType, setTruckType] = useState("");

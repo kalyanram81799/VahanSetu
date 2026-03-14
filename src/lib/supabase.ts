@@ -9,7 +9,7 @@ if (!supabaseUrl || !supabaseAnonKey) {
 
 export const supabase = createClient(supabaseUrl, supabaseAnonKey)
 
-export type UserRole = 'driver' | 'shipper'
+export type UserRole = 'driver' | 'shipper' | 'admin'
 
 export interface UserProfile {
   id: string
@@ -44,5 +44,15 @@ export interface Load {
   drop_city?: string
   status: 'available' | 'assigned' | 'in_transit' | 'delivered'
   price: number
+  created_at: string
+}
+
+export interface Rating {
+  id: string
+  load_id: string
+  driver_id: string
+  shipper_id: string
+  rating: number
+  comment?: string
   created_at: string
 }

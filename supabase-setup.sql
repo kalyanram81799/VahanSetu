@@ -4,13 +4,14 @@
 -- ============================================================
 
 -- 1. Drop existing tables if re-running (safe re-run)
+DROP TABLE IF EXISTS public.ratings CASCADE;
 DROP TABLE IF EXISTS public.loads CASCADE;
 DROP TABLE IF EXISTS public.users CASCADE;
 
 -- 2. Create users table
 CREATE TABLE public.users (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-  role TEXT NOT NULL CHECK (role IN ('driver', 'shipper')),
+  role TEXT NOT NULL CHECK (role IN ('driver', 'shipper', 'admin')),
   full_name TEXT NOT NULL DEFAULT '',
   phone TEXT NOT NULL DEFAULT '',
   password TEXT NOT NULL, -- Store password in plain text (not recommended for production)
@@ -44,6 +45,18 @@ CREATE TABLE public.loads (
     CHECK (status IN ('available', 'assigned', 'in_transit', 'delivered')),
   price NUMERIC NOT NULL DEFAULT 0,
   created_at TIMESTAMPTZ DEFAULT NOW()
+);
+
+-- 3.5 Create ratings table
+CREATE TABLE public.ratings (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  load_id UUID NOT NULL REFERENCES public.loads(id) ON DELETE CASCADE,
+  driver_id UUID NOT NULL REFERENCES public.users(id) ON DELETE CASCADE,
+  shipper_id UUID NOT NULL REFERENCES public.users(id) ON DELETE CASCADE,
+  rating INT NOT NULL CHECK (rating >= 1 AND rating <= 5),
+  comment TEXT,
+  created_at TIMESTAMPTZ DEFAULT NOW(),
+  UNIQUE (load_id)
 );
 
 -- ============================================================
@@ -93,9 +106,30 @@ CREATE POLICY "loads_delete_all"
   USING (true);
 
 -- ============================================================
--- 7. Enable Realtime for loads
+-- 7. Ratings table policies
+-- ============================================================
+CREATE POLICY "ratings_select_all"
+  ON public.ratings FOR SELECT
+  USING (true);
+
+CREATE POLICY "ratings_insert_all"
+  ON public.ratings FOR INSERT
+  WITH CHECK (true);
+
+CREATE POLICY "ratings_update_all"
+  ON public.ratings FOR UPDATE
+  USING (true)
+  WITH CHECK (true);
+
+CREATE POLICY "ratings_delete_all"
+  ON public.ratings FOR DELETE
+  USING (true);
+
+-- ============================================================
+-- 8. Enable Realtime for loads and ratings
 -- ============================================================
 ALTER PUBLICATION supabase_realtime ADD TABLE public.loads;
+ALTER PUBLICATION supabase_realtime ADD TABLE public.ratings;
 
 -- ============================================================
 -- CRITICAL SUPABASE SETTINGS (do these in the dashboard):

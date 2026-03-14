@@ -17,7 +17,9 @@ export function useAuth() {
         // Check if profile is complete
         const complete = userData.role === 'driver'
           ? !!(userData.truck_type && userData.license_number && userData.experience_years)
-          : !!(userData.company_name && userData.cargo_types)
+          : userData.role === 'shipper'
+            ? !!(userData.company_name && userData.cargo_types)
+            : true // admin accounts do not require extra setup
         setProfileComplete(complete)
       } catch (error) {
         console.error('Error parsing stored user data:', error)

@@ -9,8 +9,10 @@ interface Props {
 }
 
 export function Login({ onGoSignup }: Props) {
+  const [role, setRole] = useState<"driver" | "shipper" | "admin" | "">("");
   const [phone, setPhone] = useState("");
   const [password, setPassword] = useState("");
+  const [adminCode, setAdminCode] = useState("");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   const [showPass, setShowPass] = useState(false);
@@ -18,15 +20,28 @@ export function Login({ onGoSignup }: Props) {
 
   async function handleLogin(e: React.FormEvent) {
     e.preventDefault();
+    if (!role) {
+      setError("Please select your role.");
+      return;
+    }
     if (!phone.trim() || !password) return;
+    if (role === "admin") {
+      const adminSecret = import.meta.env.VITE_ADMIN_SECRET || "";
+      if (!adminCode || adminCode !== adminSecret) {
+        setError("Invalid admin access code.");
+        return;
+      }
+    }
+
     setLoading(true);
     setError("");
 
     try {
-      // Query user by phone and password
+      // Query user by role, phone and password
       const { data: userData, error } = await supabase
         .from("users")
         .select("*")
+        .eq("role", role)
         .eq("phone", phone.trim())
         .eq("password", password)
         .maybeSingle();
@@ -70,9 +85,7 @@ export function Login({ onGoSignup }: Props) {
         </div>
         <div className="relative text-white text-center">
           <div className="text-7xl mb-6">🚛</div>
-          <h1 className="font-display text-5xl font-bold mb-4">
-            Vahana Mithra
-          </h1>
+          <h1 className="font-display text-5xl font-bold mb-4">Vahana Setu</h1>
           <p className="text-brand-100 text-lg max-w-sm leading-relaxed">
             Eliminate empty return trips. Connect loads to drivers across India
             in real-time.
@@ -104,7 +117,7 @@ export function Login({ onGoSignup }: Props) {
             <div className="inline-flex items-center justify-center w-14 h-14 rounded-2xl bg-brand-500 shadow-lg mb-3">
               <span className="text-2xl">🚛</span>
             </div>
-            <h1 className="font-display text-3xl font-bold">ReturnRoute</h1>
+            <h1 className="font-display text-3xl font-bold">Vahan Setu</h1>
           </div>
 
           <div className="glass-card">
@@ -116,6 +129,36 @@ export function Login({ onGoSignup }: Props) {
             </p>
 
             <form onSubmit={handleLogin} className="space-y-4">
+              <div>
+                <label className="block text-sm font-medium mb-2">
+                  I am a...
+                </label>
+                <div className="grid grid-cols-3 gap-3">
+                  {[
+                    { id: "driver", label: "Driver", emoji: "🚛" },
+                    { id: "shipper", label: "Shipper", emoji: "📦" },
+                    { id: "admin", label: "Admin", emoji: "🛠️" },
+                  ].map((item) => (
+                    <button
+                      key={item.id}
+                      type="button"
+                      onClick={() => {
+                        setRole(item.id as "driver" | "shipper" | "admin");
+                        setError("");
+                      }}
+                      className={`p-4 rounded-2xl border-2 text-left transition-all duration-200 ${
+                        role === item.id
+                          ? "border-brand-500 bg-brand-50 dark:bg-brand-900/20 shadow-md shadow-brand-500/10"
+                          : "border-zinc-200 dark:border-zinc-700 hover:border-zinc-300 dark:hover:border-zinc-600"
+                      }`}
+                    >
+                      <div className="text-2xl mb-1">{item.emoji}</div>
+                      <div className="font-semibold text-sm">{item.label}</div>
+                    </button>
+                  ))}
+                </div>
+              </div>
+
               <div>
                 <label className="block text-sm font-medium mb-2">
                   Phone Number
@@ -163,6 +206,29 @@ export function Login({ onGoSignup }: Props) {
                 </div>
               </div>
 
+              {role === "admin" && (
+                <div>
+                  <label className="block text-sm font-medium mb-2">
+                    Admin access code
+                  </label>
+                  <input
+                    type="text"
+                    value={adminCode}
+                    onChange={(e) => {
+                      setAdminCode(e.target.value);
+                      setError("");
+                    }}
+                    placeholder="Enter secret code"
+                    className="input-field"
+                    disabled={loading}
+                  />
+                  <p className="text-xs text-[rgb(var(--muted))] mt-1">
+                    This code is set in the app environment and is required to
+                    sign in as admin.
+                  </p>
+                </div>
+              )}
+
               {error && (
                 <div className="bg-red-50 dark:bg-red-900/20 border border-red-200 dark:border-red-800 text-red-600 dark:text-red-400 text-sm px-4 py-3 rounded-xl flex items-start gap-2">
                   <span className="mt-0.5">⚠️</span> {error}
@@ -172,7 +238,13 @@ export function Login({ onGoSignup }: Props) {
               <button
                 type="submit"
                 className="btn-primary w-full flex items-center justify-center gap-2"
-                disabled={loading || !phone.trim() || !password}
+                disabled={
+                  loading ||
+                  !role ||
+                  !phone.trim() ||
+                  !password ||
+                  (role === "admin" && !adminCode)
+                }
               >
                 {loading ? <Spinner size="sm" /> : null}
                 {loading ? "Signing in..." : "Sign In →"}

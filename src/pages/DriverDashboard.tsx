@@ -1,21 +1,50 @@
-import React, { useState, useEffect, useRef } from "react";
-import { supabase, Load, Rating, UserProfile } from "../lib/supabase";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import {
-  INDIA_CITIES,
+  BarChart3,
+  Bug,
+  CircleHelp,
+  Gauge,
+  History,
+  Languages,
+  Map,
+  Mic,
+  MicOff,
+  PackageSearch,
+  Sparkles,
+  Truck,
+  User,
+} from "lucide-react";
+import { Load, Rating, UserProfile, supabase } from "../lib/supabase";
+import {
   findClosestCity,
   haversineDistance,
-  getStateFromCity,
-  getAllStates,
-  getCitiesByState,
+  INDIA_CITIES,
 } from "../lib/locations";
 import { Sidebar } from "../components/Sidebar";
-import { MapView } from "../components/MapView";
+import { Navbar } from "../components/Navbar";
+import { DriverStatsCards } from "../components/DriverStatsCards";
+import {
+  NearbyLoads,
+  DriverLoadCard,
+  ShipperInsight,
+} from "../components/NearbyLoads";
+import { RecommendedLoads } from "../components/RecommendedLoads";
+import { ActiveLoadPanel } from "../components/ActiveLoadPanel";
+import { DriverMapPanel } from "../components/DriverMapPanel";
+import { DriverAnalytics } from "../components/DriverAnalytics";
+import { AIAdvisor } from "../components/AIAdvisor";
 import { Spinner } from "../components/Spinner";
 import { DarkToggle } from "../components/DarkToggle";
+import { NotificationItem } from "../components/NotificationBell";
 import { useTheme } from "../hooks/useTheme";
 import { useToast } from "../hooks/useToast";
 import { ToastContainer } from "../components/ToastContainer";
 import { ProfilePage } from "./ProfilePage";
+import { NotificationsPagePanel } from "../components/NotificationsPagePanel";
+import { useTranslation } from "react-i18next";
+import SpeechRecognition, {
+  useSpeechRecognition,
+} from "react-speech-recognition";
 
 interface Props {
   profile: UserProfile;
@@ -23,838 +52,2182 @@ interface Props {
   onProfileUpdate: () => void;
 }
 
-const TABS = [
-  { id: "map", label: "Find Loads", icon: "🗺️" },
-  { id: "active", label: "Active Load", icon: "🚛" },
-  { id: "history", label: "History", icon: "📋" },
-  { id: "profile", label: "Profile", icon: "👤" },
+type DriverTab =
+  | "dashboard"
+  | "nearby"
+  | "recommended"
+  | "active"
+  | "notifications"
+  | "history"
+  | "map"
+  | "analytics"
+  | "profile"
+  | "help";
+
+type LoadSource = "nearby" | "recommended" | "return";
+type VoiceLanguage = "en-US" | "hi-IN" | "te-IN";
+type VoiceGender = "female" | "male";
+
+interface ShipperStats {
+  averageRating: number;
+  posted: number;
+  delivered: number;
+}
+
+const TRUCK_RANK: Record<string, number> = {
+  mini: 1,
+  medium: 2,
+  heavy: 3,
+};
+
+const TRAFFIC_HOTSPOTS: Array<[number, number]> = [
+  [17.385, 78.4867],
+  [16.5062, 80.648],
+  [12.9716, 77.5946],
 ];
 
-export function DriverDashboard({
-  profile,
-  onLogout,
-  onProfileUpdate,
-}: Props & { onProfileUpdate: () => void }) {
+const ACCIDENT_ZONES: Array<[number, number]> = [
+  [17.2473, 80.1514],
+  [15.3647, 75.1337],
+  [19.076, 72.8777],
+];
+
+function normalizeTruckType(value?: string | null) {
+  return value?.trim().toLowerCase() || "medium";
+}
+
+function isTruckCompatible(
+  driverType?: string | null,
+  requiredType?: string | null,
+) {
+  if (!requiredType) return true;
+  const driverRank = TRUCK_RANK[normalizeTruckType(driverType)] || 2;
+  const requiredRank = TRUCK_RANK[normalizeTruckType(requiredType)] || 2;
+  return driverRank >= requiredRank;
+}
+
+function formatCargoWeight(load: Load) {
+  if (load.cargo_weight) return `${load.cargo_weight} tons`;
+  return Number(load.price || 0) > 7000 ? "12 tons" : "5 tons";
+}
+
+function toFinite(value: number) {
+  return Number.isFinite(value) ? value : 0;
+}
+
+function clamp(value: number, min: number, max: number) {
+  return Math.max(min, Math.min(max, value));
+}
+
+function distanceToClosest(
+  point: [number, number],
+  list: Array<[number, number]>,
+) {
+  return Math.min(...list.map((target) => haversineDistance(point, target)));
+}
+
+function demandForLoad(load: Load, demandBuckets: Record<string, number>) {
+  const key = `${load.pickup_lat.toFixed(1)}:${load.pickup_lng.toFixed(1)}`;
+  const maxBucket = Math.max(...Object.values(demandBuckets), 1);
+  const thisBucket = demandBuckets[key] || 1;
+  return clamp((thisBucket / maxBucket) * 100, 10, 100);
+}
+
+function buildLoadCard(
+  load: Load,
+  driverPosition: [number, number] | null,
+  driverType: string,
+  driverRating: number,
+  demandBuckets: Record<string, number>,
+): DriverLoadCard {
+  const pickup = [load.pickup_lat, load.pickup_lng] as [number, number];
+  const drop = [load.drop_lat, load.drop_lng] as [number, number];
+  const routeDistanceKm = haversineDistance(pickup, drop);
+  const distanceKm = driverPosition
+    ? haversineDistance(driverPosition, pickup)
+    : routeDistanceKm;
+  const compatible = isTruckCompatible(driverType, load.required_vehicle_type);
+  const cargoWeight = Number(load.cargo_weight || 6);
+  const midpoint: [number, number] = [
+    (pickup[0] + drop[0]) / 2,
+    (pickup[1] + drop[1]) / 2,
+  ];
+
+  const trafficPenalty = clamp(
+    100 - distanceToClosest(midpoint, TRAFFIC_HOTSPOTS) * 4,
+    5,
+    90,
+  );
+  const accidentPenalty = clamp(
+    100 - distanceToClosest(midpoint, ACCIDENT_ZONES) * 5,
+    5,
+    90,
+  );
+  const roadConditionScore = clamp(100 - routeDistanceKm * 0.8, 35, 96);
+
+  const safetyScore = clamp(
+    100 -
+      trafficPenalty * 0.35 -
+      accidentPenalty * 0.45 +
+      roadConditionScore * 0.25,
+    0,
+    100,
+  );
+
+  const demandLevel = demandForLoad(load, demandBuckets);
+  const distanceScore = clamp(100 - distanceKm * 1.8, 0, 100);
+  const weightScore = clamp(100 - Math.max(0, cargoWeight - 4) * 6, 35, 100);
+  const compatibilityScore = compatible ? 100 : 20;
+  const trafficScore = clamp(100 - trafficPenalty, 0, 100);
+  const accidentScore = clamp(100 - accidentPenalty, 0, 100);
+
+  const efficiencyScore = clamp(
+    distanceScore * 0.28 +
+      trafficScore * 0.2 +
+      accidentScore * 0.18 +
+      weightScore * 0.12 +
+      compatibilityScore * 0.16 +
+      demandLevel * 0.06,
+    0,
+    100,
+  );
+
+  const recommendationScore = clamp(
+    efficiencyScore * 0.45 + safetyScore * 0.35 + demandLevel * 0.2,
+    0,
+    100,
+  );
+
+  return {
+    ...load,
+    distanceKm,
+    efficiencyScore,
+    safetyScore,
+    demandLevel,
+    recommendationScore,
+    cargoTypeLabel: load.cargo_type || "Mixed Freight",
+    cargoWeightLabel: formatCargoWeight(load),
+    truckTypeLabel: load.required_vehicle_type || "Medium",
+  };
+}
+
+function getWeekdayLabel(date: Date) {
+  return date.toLocaleDateString("en-IN", { weekday: "short" });
+}
+
+export function DriverDashboard({ profile, onLogout, onProfileUpdate }: Props) {
   const { dark, toggle } = useTheme();
   const { toasts, toast, removeToast } = useToast();
-  const [tab, setTab] = useState("map");
-  const [loads, setLoads] = useState<Load[]>([]);
+  const { t } = useTranslation();
+  const {
+    transcript,
+    resetTranscript,
+    browserSupportsSpeechRecognition,
+    listening,
+  } = useSpeechRecognition();
+
+  const [activeTab, setActiveTab] = useState<DriverTab>("dashboard");
+  const [sidebarOpen, setSidebarOpen] = useState(false);
+  const [availableLoads, setAvailableLoads] = useState<Load[]>([]);
+  const [assignedLoads, setAssignedLoads] = useState<Load[]>([]);
   const [myLoad, setMyLoad] = useState<Load | null>(null);
   const [history, setHistory] = useState<Load[]>([]);
-  const [selectedLoad, setSelectedLoad] = useState<Load | null>(null);
-  const [driverPos, setDriverPos] = useState<[number, number] | null>(null);
-
+  const [selectedLoad, setSelectedLoad] = useState<DriverLoadCard | null>(null);
+  const [shipperProfile, setShipperProfile] = useState<UserProfile | null>(
+    null,
+  );
+  const [shipperInsights, setShipperInsights] = useState<
+    Record<string, ShipperInsight>
+  >({});
   const [ratingsByLoad, setRatingsByLoad] = useState<Record<string, Rating>>(
     {},
   );
   const [ratingSummary, setRatingSummary] = useState<{
     avg: number;
     count: number;
-  } | null>(null);
-  const [loadingLoads, setLoadingLoads] = useState(true);
+  }>({
+    avg: 4.6,
+    count: 0,
+  });
+  const [loading, setLoading] = useState(true);
   const [accepting, setAccepting] = useState(false);
-  const [shipperProfile, setShipperProfile] = useState<UserProfile | null>(
-    null,
+  const [processingLifecycle, setProcessingLifecycle] = useState(false);
+  const [driverPos, setDriverPos] = useState<[number, number] | null>(
+    profile.current_lat != null && profile.current_lng != null
+      ? [profile.current_lat, profile.current_lng]
+      : null,
   );
-  const [cancelling, setCancelling] = useState(false);
-  const [completing, setCompleting] = useState(false);
-  const simInterval = useRef<ReturnType<typeof setInterval> | null>(null);
-
-  // driver location for filtering
-  const [driverCity, setDriverCity] = useState("");
-  const [driverPoint, setDriverPoint] = useState<[number, number] | null>(null);
-  const [mapClickMode, setMapClickMode] = useState<"driver" | null>(null);
-  const [citySuggestions, setCitySuggestions] = useState<typeof INDIA_CITIES>(
-    [],
+  const [driverCity, setDriverCity] = useState(
+    profile.current_lat != null && profile.current_lng != null
+      ? findClosestCity(profile.current_lat, profile.current_lng)
+      : "",
   );
-  const [searchInput, setSearchInput] = useState(""); // separate state for search
-  const [showLocationModal, setShowLocationModal] = useState(false); // explicit modal control
-  useEffect(() => {
-    console.log(
-      "[debug] driverCity=",
-      driverCity,
-      "showModal=",
-      showLocationModal,
-    );
-  }, [driverCity, showLocationModal]);
+  const [locationTrackingActive, setLocationTrackingActive] = useState(false);
+  const [locationError, setLocationError] = useState("");
+  const [showLocationFallback, setShowLocationFallback] = useState(false);
+  const [locationSearch, setLocationSearch] = useState("");
+  const [notifications, setNotifications] = useState<NotificationItem[]>([]);
+  const [debugRealtime, setDebugRealtime] = useState(false);
+  const [voiceLanguage, setVoiceLanguage] = useState<VoiceLanguage>("en-US");
+  const [voiceGender, setVoiceGender] = useState<VoiceGender>("female");
+  const [acceptedRecommendationIds, setAcceptedRecommendationIds] = useState<
+    string[]
+  >([]);
 
-  // show modal on initial mount if no city selected
-  useEffect(() => {
-    if (!driverCity) setShowLocationModal(true);
-  }, []);
+  const locationSyncSupportedRef = useRef(true);
+  const nearbyLoadIdsRef = useRef<string[]>([]);
+  const returnTripIdsRef = useRef<string[]>([]);
+  const lastStatusRef = useRef<Load["status"] | null>(null);
+  const assignedAvailableIdsRef = useRef<string[]>([]);
+  const assignedLoadIdsRef = useRef<string[]>([]);
+  const processedRealtimeEventIdsRef = useRef<string[]>([]);
+  const initialAssignedNotifiedRef = useRef(false);
+  const notificationDedupeKeysRef = useRef<string[]>([]);
 
-  function handleDriverCitySearch(value: string) {
-    setSearchInput(value); // update search input, NOT driverCity
-    setCitySuggestions(
-      value.length > 1
-        ? INDIA_CITIES.filter((c) =>
-            c.name.toLowerCase().includes(value.toLowerCase()),
-          )
-        : [],
+  const tabs = useMemo(
+    () =>
+      [
+        {
+          id: "dashboard",
+          label: t("tabDashboard"),
+          icon: <Gauge className="w-4 h-4" />,
+        },
+        {
+          id: "nearby",
+          label: t("tabNearbyLoads"),
+          icon: <PackageSearch className="w-4 h-4" />,
+        },
+        {
+          id: "recommended",
+          label: t("tabRecommendedLoads"),
+          icon: <Sparkles className="w-4 h-4" />,
+        },
+        {
+          id: "active",
+          label: t("tabActiveLoad"),
+          icon: <Truck className="w-4 h-4" />,
+        },
+        {
+          id: "notifications",
+          label: t("notifications"),
+          icon: <span>🔔</span>,
+        },
+        {
+          id: "history",
+          label: t("tabTripsHistory"),
+          icon: <History className="w-4 h-4" />,
+        },
+        {
+          id: "map",
+          label: t("tabMapView"),
+          icon: <Map className="w-4 h-4" />,
+        },
+        {
+          id: "analytics",
+          label: t("tabAnalytics"),
+          icon: <BarChart3 className="w-4 h-4" />,
+        },
+        {
+          id: "profile",
+          label: t("profile"),
+          icon: <User className="w-4 h-4" />,
+        },
+        {
+          id: "help",
+          label: t("tabHelp"),
+          icon: <CircleHelp className="w-4 h-4" />,
+        },
+      ] as Array<{ id: DriverTab; label: string; icon: React.ReactNode }>,
+    [t],
+  );
+
+  function addNotification(
+    title: string,
+    message: string,
+    tone: NotificationItem["tone"] = "info",
+    dedupeKey?: string,
+  ) {
+    const key = dedupeKey || `${title}:${message}`;
+    if (notificationDedupeKeysRef.current.includes(key)) return;
+
+    notificationDedupeKeysRef.current = [
+      ...notificationDedupeKeysRef.current.slice(-49),
+      key,
+    ];
+
+    setNotifications((items) =>
+      [
+        {
+          id: `${Date.now()}-${Math.random().toString(36).slice(2)}`,
+          title,
+          message,
+          tone,
+          unread: true,
+          createdAt: new Date().toISOString(),
+        },
+        ...items,
+      ].slice(0, 25),
     );
   }
 
-  function selectDriverCity(city: (typeof INDIA_CITIES)[0]) {
-    setDriverCity(city.name);
-    setDriverPoint([city.lat, city.lng]);
-    setCitySuggestions([]);
-    setSearchInput(""); // clear search input
-    setMapClickMode(null);
-    setShowLocationModal(false);
-  }
+  function speakFeedback(messages: { en: string; hi: string; te: string }) {
+    if (!("speechSynthesis" in window)) return;
 
-  function handleMapClick(lat: number, lng: number) {
-    if (mapClickMode === "driver") {
-      setDriverPoint([lat, lng]);
-      const nearest = findClosestCity(lat, lng);
-      setDriverCity(nearest);
-      setSearchInput(""); // clear search input
-      setMapClickMode(null);
-      setShowLocationModal(false);
+    const utterance = new SpeechSynthesisUtterance();
+    if (voiceLanguage === "hi-IN") {
+      utterance.text = messages.hi;
+    } else if (voiceLanguage === "te-IN") {
+      utterance.text = messages.te;
+    } else {
+      utterance.text = messages.en;
     }
+
+    utterance.lang = voiceLanguage;
+    const voices = window.speechSynthesis.getVoices();
+    const genderToken = voiceGender.toLowerCase();
+    const preferredVoice =
+      voices.find(
+        (voice) =>
+          voice.lang
+            .toLowerCase()
+            .startsWith(voiceLanguage.toLowerCase().split("-")[0]) &&
+          voice.name.toLowerCase().includes(genderToken),
+      ) ||
+      voices.find((voice) =>
+        voice.lang
+          .toLowerCase()
+          .startsWith(voiceLanguage.toLowerCase().split("-")[0]),
+      ) ||
+      voices[0];
+
+    if (preferredVoice) {
+      utterance.voice = preferredVoice;
+    }
+
+    window.speechSynthesis.cancel();
+    window.speechSynthesis.speak(utterance);
   }
 
-  useEffect(() => {
-    // Only fetch and subscribe if driver has selected a city
-    if (!driverCity) return; // nothing to do until location is picked
+  function speakThenRun(
+    messages: { en: string; hi: string; te: string },
+    action: () => void,
+  ) {
+    speakFeedback(messages);
+    window.setTimeout(action, 250);
+  }
 
-    fetchLoads();
-    const channel = supabase
-      .channel("loads-driver")
-      .on(
-        "postgres_changes",
-        { event: "*", schema: "public", table: "loads" },
-        () => fetchLoads(),
-      )
-      .subscribe();
-    return () => {
-      supabase.removeChannel(channel);
-    };
-  }, [driverCity]); // refetch when driver city changes
+  function fetchNearbyLoads() {
+    setActiveTab("nearby");
+  }
+
+  function openMapView() {
+    setActiveTab("map");
+  }
+
+  function startVoiceListening() {
+    if (!browserSupportsSpeechRecognition) {
+      toast("Voice assistant is not supported in this browser.", "info");
+      return;
+    }
+    SpeechRecognition.startListening({
+      language: voiceLanguage,
+      continuous: false,
+    });
+  }
+
+  function executeVoiceCommandFromTranscript() {
+    const command = transcript.trim();
+    if (!command) {
+      toast("No voice command captured. Please try again.", "info");
+      speakFeedback({
+        en: "No command captured. Please try again.",
+        hi: "कोई कमांड नहीं मिली, कृपया फिर से कोशिश करें।",
+        te: "ఆదేశం వినిపించలేదు, దయచేసి మళ్లీ ప్రయత్నించండి.",
+      });
+      return;
+    }
+    handleVoiceCommand(command);
+    resetTranscript();
+  }
 
   async function fetchRatingSummary() {
     const { data } = await supabase
       .from("ratings")
       .select("rating")
       .eq("driver_id", profile.id);
-
-    if (!data) {
-      setRatingSummary(null);
-      return;
-    }
-
-    const count = data.length;
-    const avg = count
-      ? data.reduce((sum, item) => sum + (item.rating || 0), 0) / count
-      : 0;
-
-    setRatingSummary({ avg, count });
+    const rows = data || [];
+    const avg = rows.length
+      ? rows.reduce((sum, row) => sum + (row.rating || 0), 0) / rows.length
+      : 4.6;
+    setRatingSummary({ avg, count: rows.length });
   }
 
   async function fetchRatingsForHistory(loadIds: string[]) {
-    if (loadIds.length === 0) {
+    if (!loadIds.length) {
       setRatingsByLoad({});
       return;
     }
-
     const { data } = await supabase
       .from("ratings")
       .select("*")
       .in("load_id", loadIds);
-
-    const map: Record<string, Rating> = {};
-    (data || []).forEach((rating) => {
-      map[rating.load_id] = rating;
+    const next: Record<string, Rating> = {};
+    (data || []).forEach((item) => {
+      next[item.load_id] = item;
     });
-    setRatingsByLoad(map);
+    setRatingsByLoad(next);
+  }
+
+  async function fetchShipperInsights(loads: Load[]) {
+    const shipperIds = Array.from(
+      new Set(loads.map((item) => item.shipper_id)),
+    );
+
+    const [profilesResult, ratingsResult, shipperLoadsResult] =
+      await Promise.all([
+        supabase
+          .from("users")
+          .select("id, full_name, company_name, phone")
+          .in("id", shipperIds),
+        supabase
+          .from("ratings")
+          .select("shipper_id, rating")
+          .in("shipper_id", shipperIds),
+        supabase
+          .from("loads")
+          .select("shipper_id, status")
+          .in("shipper_id", shipperIds),
+      ]);
+
+    const profiles = profilesResult.data || [];
+    const ratings = ratingsResult.data || [];
+    const shipperLoads = shipperLoadsResult.data || [];
+    const profileMap = Object.fromEntries(
+      profiles.map((item) => [item.id, item]),
+    );
+
+    const statsMap: Record<string, ShipperStats> = {};
+    shipperIds.forEach((shipperId) => {
+      const postedLoads = shipperLoads.filter(
+        (load) => load.shipper_id === shipperId,
+      );
+      const delivered = postedLoads.filter(
+        (load) => load.status === "delivered",
+      ).length;
+      const shipperRatings = ratings.filter(
+        (row) => row.shipper_id === shipperId,
+      );
+      const averageRating = shipperRatings.length
+        ? shipperRatings.reduce((sum, row) => sum + (row.rating || 0), 0) /
+          shipperRatings.length
+        : 0;
+      statsMap[shipperId] = {
+        averageRating,
+        posted: postedLoads.length,
+        delivered,
+      };
+    });
+
+    const next: Record<string, ShipperInsight> = {};
+    shipperIds.forEach((shipperId) => {
+      const stats = statsMap[shipperId];
+      const completionRate = stats.posted
+        ? (stats.delivered / stats.posted) * 100
+        : 0;
+      const badges: string[] = [];
+      if (stats.posted >= 5 && completionRate >= 70)
+        badges.push("Verified Shipper");
+      if (completionRate >= 85 && stats.averageRating >= 4)
+        badges.push("Trusted Shipper");
+
+      const profileRow = profileMap[shipperId];
+      next[shipperId] = {
+        shipperId,
+        companyName:
+          profileRow?.company_name || profileRow?.full_name || "Shipper",
+        phone: profileRow?.phone || "",
+        location: "",
+        averageRating: stats.averageRating,
+        loadsPosted: stats.posted,
+        completionRate,
+        feedbackRate: stats.averageRating
+          ? clamp(stats.averageRating * 20, 0, 100)
+          : 0,
+        badges,
+      };
+    });
+
+    setShipperInsights(next);
+  }
+
+  async function fetchShipper(shipperId: string) {
+    const { data } = await supabase
+      .from("users")
+      .select("*")
+      .eq("id", shipperId)
+      .maybeSingle();
+    setShipperProfile(data || null);
   }
 
   async function fetchLoads() {
-    setLoadingLoads(true);
-    const { data: avail } = await supabase
-      .from("loads")
-      .select("*")
-      .eq("status", "available")
-      .order("created_at", { ascending: false });
+    setLoading(true);
+    const [availableResult, mineResult, historyResult] = await Promise.all([
+      supabase
+        .from("loads")
+        .select("*")
+        .eq("status", "available")
+        .or(`driver_id.is.null,driver_id.eq.${profile.id}`)
+        .order("created_at", { ascending: false }),
+      supabase
+        .from("loads")
+        .select("*")
+        .eq("driver_id", profile.id)
+        .in("status", ["available", "assigned", "in_transit"])
+        .order("created_at", { ascending: false }),
+      supabase
+        .from("loads")
+        .select("*")
+        .eq("driver_id", profile.id)
+        .eq("status", "delivered")
+        .order("created_at", { ascending: false }),
+    ]);
 
-    let filtered: Load[] = [];
-    if (driverCity) {
-      const driverState = getStateFromCity(driverCity);
-      // Filter loads that are in the same state or neighboring states
-      filtered = (avail || []).filter((l) => {
-        const pickupState = getStateFromCity(l.pickup_city || "");
-        const dropState = getStateFromCity(l.drop_city || "");
-        // Show loads if either pickup or drop is in driver's state
-        return pickupState === driverState || dropState === driverState;
-      });
-    }
+    setAvailableLoads(availableResult.data || []);
+    const mineLoads = mineResult.data || [];
+    setAssignedLoads(mineLoads);
+    setMyLoad(mineLoads[0] || null);
+    setHistory(historyResult.data || []);
 
-    const { data: mine } = await supabase
-      .from("loads")
-      .select("*")
-      .eq("driver_id", profile.id)
-      .in("status", ["assigned", "in_transit"])
-      .maybeSingle();
-    const { data: hist } = await supabase
-      .from("loads")
-      .select("*")
-      .eq("driver_id", profile.id)
-      .eq("status", "delivered")
-      .order("created_at", { ascending: false });
-    setLoads(filtered);
-    setMyLoad(mine || null);
-    const historyLoads = hist || [];
-    setHistory(historyLoads);
+    await Promise.all([
+      fetchRatingsForHistory((historyResult.data || []).map((item) => item.id)),
+      fetchRatingSummary(),
+      fetchShipperInsights(availableResult.data || []),
+    ]);
 
-    // Fetch driver ratings for the history and summary
-    await fetchRatingsForHistory(historyLoads.map((l) => l.id));
-    await fetchRatingSummary();
-
-    setLoadingLoads(false);
+    setLoading(false);
   }
 
-  async function acceptLoad(load: Load) {
-    setAccepting(true);
+  async function syncDriverLocation(lat: number, lng: number) {
+    setDriverPos([lat, lng]);
+    setDriverCity(findClosestCity(lat, lng));
+    setLocationTrackingActive(true);
+    setLocationError("");
+
+    if (!locationSyncSupportedRef.current) return;
+
     const { error } = await supabase
-      .from("loads")
-      .update({ driver_id: profile.id, status: "assigned" })
-      .eq("id", load.id)
-      .eq("status", "available");
+      .from("users")
+      .update({
+        current_lat: lat,
+        current_lng: lng,
+        last_location_update: new Date().toISOString(),
+      })
+      .eq("id", profile.id);
+
     if (error) {
-      toast("Failed to accept load: " + error.message, "error");
+      const message = error.message.toLowerCase();
+      if (
+        message.includes("current_lat") ||
+        message.includes("current_lng") ||
+        message.includes("last_location_update") ||
+        message.includes("schema cache")
+      ) {
+        locationSyncSupportedRef.current = false;
+      } else {
+        console.error(error);
+      }
+    }
+  }
+
+  useEffect(() => {
+    fetchLoads();
+
+    const channel = supabase
+      .channel("driver-dashboard-loads")
+      .on(
+        "postgres_changes",
+        { event: "*", schema: "public", table: "loads" },
+        () => fetchLoads(),
+      )
+      .subscribe();
+
+    return () => {
+      supabase.removeChannel(channel);
+    };
+  }, [profile.id]);
+
+  useEffect(() => {
+    const notificationChannel = supabase
+      .channel(`driver-load-notifications-${profile.id}`)
+      .on(
+        "postgres_changes",
+        {
+          event: "*",
+          schema: "public",
+          table: "loads",
+        },
+        (payload: any) => {
+          if (debugRealtime) {
+            console.log("[DriverDashboard][Realtime loads]", payload);
+          }
+
+          const newDriverId = payload.new?.driver_id as string | undefined;
+          const oldDriverId = payload.old?.driver_id as string | undefined;
+          const belongsToCurrentDriver =
+            newDriverId === profile.id || oldDriverId === profile.id;
+
+          if (!belongsToCurrentDriver) return;
+
+          const eventId = `${payload.eventType}-${payload.new?.id || payload.old?.id || "unknown"}-${payload.new?.updated_at || payload.old?.updated_at || Date.now()}`;
+          if (processedRealtimeEventIdsRef.current.includes(eventId)) return;
+
+          processedRealtimeEventIdsRef.current = [
+            ...processedRealtimeEventIdsRef.current.slice(-19),
+            eventId,
+          ];
+
+          const row = payload.new || payload.old;
+          const pickupLabel =
+            row?.pickup_city ||
+            (row?.pickup_lat != null && row?.pickup_lng != null
+              ? `${Number(row.pickup_lat).toFixed(2)}, ${Number(row.pickup_lng).toFixed(2)}`
+              : "Pickup");
+          const dropLabel =
+            row?.drop_city ||
+            (row?.drop_lat != null && row?.drop_lng != null
+              ? `${Number(row.drop_lat).toFixed(2)}, ${Number(row.drop_lng).toFixed(2)}`
+              : "Drop");
+
+          if (payload.eventType === "INSERT") {
+            toast(
+              `New load assigned: ${pickupLabel} → ${dropLabel}`,
+              "success",
+            );
+            addNotification(
+              "New load assigned",
+              `${pickupLabel} → ${dropLabel}`,
+              "success",
+            );
+            speakFeedback({
+              en: "A new load has been assigned to you.",
+              hi: "आपको नया लोड असाइन किया गया है।",
+              te: "మీకు కొత్త లోడ్ అసైన్ చేయబడింది.",
+            });
+            return;
+          }
+
+          if (payload.eventType === "UPDATE") {
+            const status = String(payload.new?.status || "");
+            const unassignedByShipper =
+              oldDriverId === profile.id && newDriverId !== profile.id;
+
+            if (unassignedByShipper) {
+              toast("Assigned load has been cancelled by shipper.", "error");
+              addNotification(
+                "Load cancelled",
+                `${pickupLabel} → ${dropLabel}`,
+                "warning",
+                `cancelled-${row?.id || pickupLabel}-${dropLabel}`,
+              );
+              speakFeedback({
+                en: "The assigned load has been cancelled.",
+                hi: "असाइन किया हुआ लोड रद्द कर दिया गया है।",
+                te: "అసైన్ చేసిన లోడ్ రద్దు చేయబడింది.",
+              });
+            } else if (status === "in_transit") {
+              toast("Your load is now in transit.", "info");
+              addNotification(
+                "Load in transit",
+                `${pickupLabel} → ${dropLabel}`,
+                "info",
+                `in-transit-${row?.id || pickupLabel}-${dropLabel}`,
+              );
+              speakFeedback({
+                en: "Your load is now in transit.",
+                hi: "आपका लोड अब ट्रांजिट में है।",
+                te: "మీ లోడ్ ఇప్పుడు ప్రయాణంలో ఉంది.",
+              });
+            } else if (status === "delivered") {
+              toast("Load delivered successfully!", "success");
+              addNotification(
+                "Load delivered",
+                `${pickupLabel} → ${dropLabel}`,
+                "success",
+                `delivered-${row?.id || pickupLabel}-${dropLabel}`,
+              );
+              speakFeedback({
+                en: "Load delivered successfully.",
+                hi: "लोड सफलतापूर्वक डिलीवर हो गया है।",
+                te: "లోడ్ విజయవంతంగా డెలివర్ అయింది.",
+              });
+            } else if (status === "assigned") {
+              toast("A load is waiting for your acceptance.", "info");
+              addNotification(
+                "Load awaiting acceptance",
+                `${pickupLabel} → ${dropLabel}`,
+                "info",
+                `assigned-${row?.id || pickupLabel}-${dropLabel}`,
+              );
+              speakFeedback({
+                en: "A load is waiting for your acceptance.",
+                hi: "एक लोड आपकी स्वीकृति का इंतज़ार कर रहा है।",
+                te: "ఒక లోడ్ మీ ఆమోదం కోసం వేచి ఉంది.",
+              });
+            }
+            return;
+          }
+
+          if (payload.eventType === "DELETE") {
+            toast("Assigned load has been cancelled by shipper.", "error");
+            addNotification(
+              "Load cancelled",
+              `${pickupLabel} → ${dropLabel}`,
+              "warning",
+              `deleted-${row?.id || pickupLabel}-${dropLabel}`,
+            );
+            speakFeedback({
+              en: "The assigned load has been cancelled.",
+              hi: "असाइन किया हुआ लोड रद्द कर दिया गया है।",
+              te: "అసైన్ చేసిన లోడ్ రద్దు చేయబడింది.",
+            });
+          }
+        },
+      )
+      .subscribe();
+
+    return () => {
+      supabase.removeChannel(notificationChannel);
+    };
+  }, [profile.id, toast, debugRealtime]);
+
+  useEffect(() => {
+    if (initialAssignedNotifiedRef.current) return;
+    if (assignedLoads.length === 0) return;
+
+    const counts = assignedLoads.reduce(
+      (acc, load) => {
+        acc[load.status] = (acc[load.status] || 0) + 1;
+        return acc;
+      },
+      {} as Record<string, number>,
+    );
+
+    const summary = [
+      counts.assigned ? `${counts.assigned} assigned` : null,
+      counts.in_transit ? `${counts.in_transit} in transit` : null,
+      counts.available ? `${counts.available} available` : null,
+    ]
+      .filter(Boolean)
+      .join(", ");
+
+    addNotification(
+      "Active load summary",
+      summary || `${assignedLoads.length} active loads in your queue.`,
+      "info",
+      `initial-active-loads-${profile.id}`,
+    );
+    initialAssignedNotifiedRef.current = true;
+  }, [assignedLoads, profile.id]);
+
+  useEffect(() => {
+    const shipperId = myLoad?.shipper_id || selectedLoad?.shipper_id;
+    if (!shipperId) {
+      setShipperProfile(null);
+      return;
+    }
+    fetchShipper(shipperId);
+  }, [myLoad, selectedLoad]);
+
+  useEffect(() => {
+    if (!navigator.geolocation) {
+      setLocationError("Geolocation is not supported on this device.");
+      setShowLocationFallback(true);
+      return;
+    }
+
+    let cancelled = false;
+    let watchId: number | null = null;
+
+    const handleSuccess = (position: GeolocationPosition) => {
+      if (cancelled) return;
+      syncDriverLocation(position.coords.latitude, position.coords.longitude);
+    };
+
+    const handleError = (error: GeolocationPositionError) => {
+      if (cancelled) return;
+      setLocationTrackingActive(false);
+
+      let message = "Live location unavailable. Use fallback city selection.";
+      if (error.code === error.PERMISSION_DENIED) {
+        message =
+          "Location permission denied. Allow location access in browser site settings.";
+      } else if (error.code === error.POSITION_UNAVAILABLE) {
+        message =
+          "Current position is unavailable. Turn on device GPS/network location and retry.";
+      } else if (error.code === error.TIMEOUT) {
+        message =
+          "Location request timed out. Move to open sky or improve network and retry.";
+      }
+
+      if (!window.isSecureContext) {
+        message = `${message} Open the app on localhost or HTTPS.`;
+      }
+
+      setLocationError(message);
+      setShowLocationFallback(true);
+    };
+
+    navigator.geolocation.getCurrentPosition(handleSuccess, handleError, {
+      enableHighAccuracy: true,
+      maximumAge: 5000,
+      timeout: 15000,
+    });
+
+    watchId = navigator.geolocation.watchPosition(handleSuccess, handleError, {
+      enableHighAccuracy: true,
+      maximumAge: 5000,
+      timeout: 20000,
+    });
+
+    return () => {
+      cancelled = true;
+      if (watchId !== null) {
+        navigator.geolocation.clearWatch(watchId);
+      }
+    };
+  }, [profile.id]);
+
+  const demandBuckets = useMemo(() => {
+    return availableLoads.reduce(
+      (acc, load) => {
+        const key = `${load.pickup_lat.toFixed(1)}:${load.pickup_lng.toFixed(1)}`;
+        acc[key] = (acc[key] || 0) + 1;
+        return acc;
+      },
+      {} as Record<string, number>,
+    );
+  }, [availableLoads]);
+
+  const enrichedLoads = useMemo(() => {
+    const driverType = normalizeTruckType(profile.truck_type);
+    return availableLoads
+      .map((load) =>
+        buildLoadCard(
+          load,
+          driverPos,
+          driverType,
+          ratingSummary.avg,
+          demandBuckets,
+        ),
+      )
+      .filter((load) =>
+        isTruckCompatible(driverType, load.required_vehicle_type),
+      );
+  }, [
+    availableLoads,
+    driverPos,
+    profile.truck_type,
+    ratingSummary.avg,
+    demandBuckets,
+  ]);
+
+  const nearbyLoads = useMemo(
+    () =>
+      enrichedLoads.filter(
+        (load) => Number.isFinite(load.distanceKm) && load.distanceKm <= 50,
+      ),
+    [enrichedLoads],
+  );
+
+  const recommendedLoads = useMemo(
+    () =>
+      [...enrichedLoads]
+        .sort((a, b) => b.recommendationScore - a.recommendationScore)
+        .slice(0, 8),
+    [enrichedLoads],
+  );
+
+  const returnTripLoads = useMemo(() => {
+    if (myLoad || history.length === 0) return [];
+    const latestDelivered = history[0];
+    const latestDrop: [number, number] = [
+      latestDelivered.drop_lat,
+      latestDelivered.drop_lng,
+    ];
+    return enrichedLoads
+      .filter(
+        (load) =>
+          haversineDistance(latestDrop, [load.pickup_lat, load.pickup_lng]) <=
+          60,
+      )
+      .sort((a, b) => b.recommendationScore - a.recommendationScore)
+      .slice(0, 5);
+  }, [myLoad, history, enrichedLoads]);
+
+  const driverMapLoads = useMemo(() => {
+    const list: Load[] = [...nearbyLoads];
+    if (myLoad && !list.some((item) => item.id === myLoad.id)) {
+      list.unshift(myLoad);
+    }
+    if (selectedLoad && !list.some((item) => item.id === selectedLoad.id)) {
+      list.unshift(selectedLoad);
+    }
+    return list;
+  }, [nearbyLoads, myLoad, selectedLoad]);
+
+  const averageEfficiency = useMemo(
+    () =>
+      recommendedLoads.length
+        ? recommendedLoads.reduce(
+            (sum, load) => sum + load.efficiencyScore,
+            0,
+          ) / recommendedLoads.length
+        : 0,
+    [recommendedLoads],
+  );
+
+  const averageSafety = useMemo(
+    () =>
+      recommendedLoads.length
+        ? recommendedLoads.reduce((sum, load) => sum + load.safetyScore, 0) /
+          recommendedLoads.length
+        : 0,
+    [recommendedLoads],
+  );
+
+  const filteredCities = useMemo(() => {
+    if (locationSearch.trim().length < 2) return [];
+    return INDIA_CITIES.filter((city) =>
+      city.name.toLowerCase().includes(locationSearch.toLowerCase()),
+    ).slice(0, 10);
+  }, [locationSearch]);
+
+  const aiSuggestions = useMemo(() => {
+    const notes: string[] = [];
+    const highDemandZone = Object.entries(demandBuckets).sort(
+      (a, b) => b[1] - a[1],
+    )[0];
+    if (highDemandZone) {
+      const [lat, lng] = highDemandZone[0].split(":").map(Number);
+      notes.push(
+        `High freight demand detected near ${findClosestCity(lat, lng)}.`,
+      );
+    }
+    if (recommendedLoads[0]) {
+      const best = recommendedLoads[0];
+      notes.push(
+        `Top recommendation: ${best.cargoTypeLabel} with efficiency ${Math.round(best.efficiencyScore)}/100 and safety ${Math.round(best.safetyScore)}/100.`,
+      );
+      if (best.safetyScore >= 70) {
+        notes.push(
+          "Recommended route avoids heavy traffic and major accident hotspots.",
+        );
+      }
+    }
+    if (!myLoad && returnTripLoads.length > 0) {
+      notes.push(
+        `${returnTripLoads.length} return trip opportunit${returnTripLoads.length > 1 ? "ies" : "y"} detected near your last drop location to reduce empty running.`,
+      );
+    }
+    if (!notes.length)
+      notes.push(
+        "Continue live tracking to unlock higher confidence AI route suggestions.",
+      );
+    return notes;
+  }, [demandBuckets, recommendedLoads, myLoad, returnTripLoads]);
+
+  const cargoTypeDistribution = useMemo(() => {
+    const grouped = history.reduce(
+      (acc, load) => {
+        const key = load.cargo_type || "Mixed Freight";
+        acc[key] = (acc[key] || 0) + 1;
+        return acc;
+      },
+      {} as Record<string, number>,
+    );
+    return Object.entries(grouped)
+      .map(([label, value]) => ({ label, value }))
+      .sort((a, b) => b.value - a.value)
+      .slice(0, 6);
+  }, [history]);
+
+  const deliveriesPerWeek = useMemo(() => {
+    return Array.from({ length: 7 }).map((_, index) => {
+      const current = new Date();
+      current.setDate(current.getDate() - (6 - index));
+      const start = new Date(current);
+      start.setHours(0, 0, 0, 0);
+      const end = new Date(current);
+      end.setHours(23, 59, 59, 999);
+      const value = history.filter((load) => {
+        const created = new Date(load.created_at).getTime();
+        return created >= start.getTime() && created <= end.getTime();
+      }).length;
+      return { label: getWeekdayLabel(current), value };
+    });
+  }, [history]);
+
+  const routeSafetyByLoad = useMemo(() => {
+    return recommendedLoads.slice(0, 6).map((load) => ({
+      label: `#${load.id.slice(0, 5)}`,
+      value: toFinite(load.safetyScore),
+    }));
+  }, [recommendedLoads]);
+
+  const acceptedRecommendations = acceptedRecommendationIds.length;
+
+  const heatZones = useMemo(() => {
+    const zones = history.reduce(
+      (acc, load) => {
+        const zone =
+          load.drop_city ||
+          `${load.drop_lat.toFixed(2)}, ${load.drop_lng.toFixed(2)}`;
+        if (!acc[zone]) {
+          acc[zone] = { zone, trips: 0, totalLat: 0, totalLng: 0 };
+        }
+        acc[zone].trips += 1;
+        acc[zone].totalLat += load.drop_lat;
+        acc[zone].totalLng += load.drop_lng;
+        return acc;
+      },
+      {} as Record<
+        string,
+        { zone: string; trips: number; totalLat: number; totalLng: number }
+      >,
+    );
+    return Object.values(zones)
+      .map((item) => ({
+        zone: item.zone,
+        trips: item.trips,
+        center: [item.totalLat / item.trips, item.totalLng / item.trips] as [
+          number,
+          number,
+        ],
+      }))
+      .sort((a, b) => b.trips - a.trips)
+      .slice(0, 8);
+  }, [history]);
+
+  useEffect(() => {
+    const ids = nearbyLoads.map((load) => load.id);
+    const newIds = ids.filter((id) => !nearbyLoadIdsRef.current.includes(id));
+    if (nearbyLoadIdsRef.current.length > 0 && newIds.length > 0) {
+      addNotification(
+        "New load near your location",
+        `${newIds.length} new nearby load${newIds.length > 1 ? "s" : ""} detected by AI.`,
+        "info",
+      );
+    }
+    nearbyLoadIdsRef.current = ids;
+  }, [nearbyLoads]);
+
+  useEffect(() => {
+    const ids = returnTripLoads.map((item) => item.id);
+    const newIds = ids.filter((id) => !returnTripIdsRef.current.includes(id));
+    if (returnTripIdsRef.current.length > 0 && newIds.length > 0) {
+      addNotification(
+        "Return trip opportunities",
+        `${newIds.length} optimized return load${newIds.length > 1 ? "s" : ""} available near your last drop location.`,
+        "warning",
+      );
+    }
+    returnTripIdsRef.current = ids;
+  }, [returnTripLoads]);
+
+  useEffect(() => {
+    const assignedAvailable = assignedLoads.filter(
+      (load) => load.status === "available",
+    );
+    const ids = assignedAvailable.map((load) => load.id);
+    const newLoads = assignedAvailable.filter(
+      (load) => !assignedAvailableIdsRef.current.includes(load.id),
+    );
+
+    if (assignedAvailableIdsRef.current.length === 0 && ids.length > 0) {
+      addNotification(
+        "Assigned loads ready",
+        `You have ${ids.length} assigned load${ids.length > 1 ? "s" : ""} available for action.`,
+        "info",
+      );
+    } else if (newLoads.length > 0) {
+      const firstLoad = newLoads[0];
+      const shipperName =
+        shipperInsights[firstLoad.shipper_id]?.companyName || "Shipper";
+      addNotification(
+        "New assigned load",
+        `You have a new assigned load from ${shipperName}.`,
+        "info",
+      );
+      toast(`New assigned load from ${shipperName}.`, "info");
+    }
+
+    assignedAvailableIdsRef.current = ids;
+  }, [assignedLoads, shipperInsights, toast]);
+
+  useEffect(() => {
+    const currentIds = assignedLoads.map((load) => load.id);
+    const removedIds = assignedLoadIdsRef.current.filter(
+      (id) => !currentIds.includes(id),
+    );
+    const deliveredIds = new Set(history.map((item) => item.id));
+    const cancelledIds = removedIds.filter((id) => !deliveredIds.has(id));
+
+    if (assignedLoadIdsRef.current.length > 0 && cancelledIds.length > 0) {
+      addNotification(
+        "Load cancelled by shipper",
+        `${cancelledIds.length} assigned load${cancelledIds.length > 1 ? "s were" : " was"} cancelled by shipper.`,
+        "warning",
+      );
+      toast(
+        `${cancelledIds.length} assigned load${cancelledIds.length > 1 ? "s" : ""} cancelled by shipper.`,
+        "info",
+      );
+    }
+
+    assignedLoadIdsRef.current = currentIds;
+  }, [assignedLoads, history, toast]);
+
+  useEffect(() => {
+    if (
+      myLoad &&
+      lastStatusRef.current &&
+      myLoad.status !== lastStatusRef.current
+    ) {
+      if (myLoad.status === "in_transit") {
+        addNotification(
+          "Delivery in progress",
+          "Route execution started. Safety overlays are active.",
+          "success",
+        );
+      }
+    }
+
+    if (!myLoad && lastStatusRef.current === "in_transit") {
+      addNotification(
+        "Delivery completed",
+        "AI return trip optimizer is now searching loads near your drop location.",
+        "success",
+      );
+    }
+
+    lastStatusRef.current = myLoad?.status || null;
+  }, [myLoad]);
+
+  function canAcceptLoad(load: Load | DriverLoadCard) {
+    if (load.status === "assigned" && load.driver_id === profile.id) {
+      return true;
+    }
+    if (load.status !== "available") return false;
+    if (load.driver_id && load.driver_id !== profile.id) return false;
+    if (!myLoad) return true;
+    return myLoad.id === load.id;
+  }
+
+  async function acceptLoad(load: Load | DriverLoadCard, source: LoadSource) {
+    if (!canAcceptLoad(load)) {
+      toast("This load is not available for acceptance.", "error");
+      return;
+    }
+
+    setAccepting(true);
+    const isRecruitedAssignedLoad =
+      load.status === "assigned" && load.driver_id === profile.id;
+
+    let error: { message: string } | null = null;
+
+    if (isRecruitedAssignedLoad) {
+      const { error: recruitedAcceptError } = await supabase
+        .from("loads")
+        .update({ status: "assigned" })
+        .eq("id", load.id)
+        .eq("driver_id", profile.id)
+        .eq("status", "assigned");
+      error = recruitedAcceptError;
+    } else {
+      let acceptQuery = supabase
+        .from("loads")
+        .update({ driver_id: profile.id, status: "assigned" })
+        .eq("id", load.id)
+        .eq("status", "available");
+
+      acceptQuery = load.driver_id
+        ? acceptQuery.eq("driver_id", profile.id)
+        : acceptQuery.is("driver_id", null);
+
+      const { error: regularAcceptError } = await acceptQuery;
+      error = regularAcceptError;
+    }
+
+    if (error) {
+      toast(`Failed to accept load: ${error.message}`, "error");
       console.error(error);
     } else {
-      toast("Load accepted! Navigate to pickup.", "success");
-      setSelectedLoad(null);
-      setTab("active");
-      startSimulation(load);
+      const { error: recruitmentError } = await supabase
+        .from("driver_recruitments")
+        .update({ status: "accepted" })
+        .eq("driver_id", profile.id)
+        .eq("load_id", load.id);
+
+      if (recruitmentError) {
+        const isMissingRecruitmentTable =
+          recruitmentError.message.includes("public.driver_recruitments") ||
+          recruitmentError.message.toLowerCase().includes("schema cache");
+        if (!isMissingRecruitmentTable) {
+          console.error(recruitmentError);
+        }
+      }
+
+      toast(
+        isRecruitedAssignedLoad
+          ? "Load accepted. It is now ready to start trip."
+          : "Load accepted successfully.",
+        "success",
+      );
+      speakFeedback({
+        en: "Load accepted successfully.",
+        hi: "लोड सफलतापूर्वक स्वीकार किया गया।",
+        te: "లోడ్ విజయవంతంగా ఆమోదించబడింది.",
+      });
+      const cargoLabel =
+        "cargoTypeLabel" in load
+          ? load.cargoTypeLabel
+          : load.cargo_type || "Load";
+      addNotification(
+        "Load accepted",
+        `${cargoLabel} moved to active load panel.`,
+        "success",
+      );
+      if (source === "recommended") {
+        setAcceptedRecommendationIds((items) =>
+          items.includes(load.id) ? items : [...items, load.id],
+        );
+      }
+      setSelectedLoad(
+        enrichedLoads.find((item) => item.id === load.id) || null,
+      );
+      setActiveTab("active");
+      await fetchLoads();
     }
     setAccepting(false);
   }
 
-  async function cancelMyLoad() {
-    if (!myLoad) return;
-    setCancelling(true);
-    if (simInterval.current) {
-      clearInterval(simInterval.current);
-      simInterval.current = null;
-    }
-    const { error } = await supabase
+  async function markLoadDelivered(loadId: string) {
+    setProcessingLifecycle(true);
+    let error: { message: string } | null = null;
+
+    const deliveredAt = new Date().toISOString();
+    const { error: withDeliveredAtError } = await supabase
       .from("loads")
-      .update({ status: "available", driver_id: null })
-      .eq("id", myLoad.id);
-    if (error) {
-      toast("Failed to cancel load: " + error.message, "error");
-      console.error(error);
-    } else {
-      toast("Load cancelled", "success");
-      setMyLoad(null);
-      fetchLoads();
-    }
-    setCancelling(false);
-  }
+      .update({ status: "delivered", delivered_at: deliveredAt })
+      .eq("id", loadId)
+      .eq("driver_id", profile.id);
 
-  async function driverMarkDelivered() {
-    if (!myLoad) return;
-    setCompleting(true);
-    if (simInterval.current) {
-      clearInterval(simInterval.current);
-      simInterval.current = null;
-    }
-    const { error } = await supabase
-      .from("loads")
-      .update({ status: "delivered" })
-      .eq("id", myLoad.id);
-    if (error) {
-      toast("Failed to mark delivered: " + error.message, "error");
-      console.error(error);
-    } else {
-      toast("Marked as delivered!", "success");
-      fetchLoads();
-    }
-    setCompleting(false);
-  }
+    if (withDeliveredAtError) {
+      const message = withDeliveredAtError.message.toLowerCase();
+      const missingDeliveredAtColumn =
+        message.includes("delivered_at") || message.includes("schema cache");
 
-  // fetch shipper profile by id
-  async function fetchShipper(id: string) {
-    const { data } = await supabase
-      .from("users")
-      .select("*")
-      .eq("id", id)
-      .maybeSingle();
-    if (data) setShipperProfile(data);
-  }
-
-  function startSimulation(load: Load) {
-    let progress = 0;
-    setDriverPos([load.pickup_lat, load.pickup_lng]);
-    if (simInterval.current) clearInterval(simInterval.current);
-    simInterval.current = setInterval(async () => {
-      progress += 0.02;
-      if (progress >= 1) {
-        clearInterval(simInterval.current!);
-        setDriverPos([load.drop_lat, load.drop_lng]);
-        await supabase
+      if (missingDeliveredAtColumn) {
+        const { error: fallbackError } = await supabase
           .from("loads")
-          .update({ status: "in_transit" })
-          .eq("id", load.id);
-        toast("Arrived at pickup! En route to drop.", "info");
-        return;
+          .update({ status: "delivered" })
+          .eq("id", loadId)
+          .eq("driver_id", profile.id);
+        error = fallbackError;
+      } else {
+        error = withDeliveredAtError;
       }
-      const lat =
-        load.pickup_lat + (load.drop_lat - load.pickup_lat) * progress;
-      const lng =
-        load.pickup_lng + (load.drop_lng - load.pickup_lng) * progress;
-      setDriverPos([lat, lng]);
-    }, 2000);
+    }
+
+    if (error) {
+      toast(`Failed to update load status: ${error.message}`, "error");
+      console.error(error);
+    } else {
+      toast("Load marked as delivered!", "success");
+      speakFeedback({
+        en: "Load marked as delivered.",
+        hi: "लोड को डिलीवर के रूप में मार्क किया गया।",
+        te: "లోడ్ డెలివర్డ్‌గా గుర్తించబడింది.",
+      });
+      addNotification(
+        "Load delivered",
+        "Delivery status updated successfully.",
+        "success",
+      );
+      await fetchLoads();
+    }
+    setProcessingLifecycle(false);
   }
 
-  // price/earnings no longer tracked
-  // when myLoad changes, fetch shipper info
-  useEffect(() => {
-    if (myLoad) fetchShipper(myLoad.shipper_id);
-    else setShipperProfile(null);
-  }, [myLoad]);
+  async function startTrip(loadId: string) {
+    setProcessingLifecycle(true);
+    const { error } = await supabase
+      .from("loads")
+      .update({ status: "in_transit" })
+      .eq("id", loadId)
+      .eq("driver_id", profile.id)
+      .in("status", ["assigned", "available"]);
 
-  // keep driverPos updated when location is set manually
-  useEffect(() => {
-    if (driverPoint) {
-      setDriverPos(driverPoint);
+    if (error) {
+      toast(`Failed to start trip: ${error.message}`, "error");
+      console.error(error);
+    } else {
+      toast("Trip started successfully.", "success");
+      speakFeedback({
+        en: "Trip started successfully.",
+        hi: "यात्रा सफलतापूर्वक शुरू हो गई है।",
+        te: "ప్రయాణం విజయవంతంగా ప్రారంభమైంది.",
+      });
+      addNotification(
+        "Trip started",
+        "Load moved to in_transit status.",
+        "success",
+      );
+      await fetchLoads();
     }
-  }, [driverPoint]);
 
-  // also fetch when selectedLoad changes (for map tab info)
-  useEffect(() => {
-    if (selectedLoad) fetchShipper(selectedLoad.shipper_id);
-    else setShipperProfile(null);
-  }, [selectedLoad]);
+    setProcessingLifecycle(false);
+  }
+
+  async function cancelActiveLoad() {
+    if (!myLoad) return;
+
+    setProcessingLifecycle(true);
+    const { error } = await supabase
+      .from("loads")
+      .update({ driver_id: null, status: "available" })
+      .eq("id", myLoad.id)
+      .eq("driver_id", profile.id);
+
+    if (error) {
+      toast(`Failed to cancel load: ${error.message}`, "error");
+      console.error(error);
+      setProcessingLifecycle(false);
+      return;
+    }
+
+    const { error: recruitmentError } = await supabase
+      .from("driver_recruitments")
+      .update({ status: "rejected" })
+      .eq("driver_id", profile.id)
+      .eq("load_id", myLoad.id);
+
+    if (recruitmentError) {
+      const isMissingRecruitmentTable =
+        recruitmentError.message.includes("public.driver_recruitments") ||
+        recruitmentError.message.toLowerCase().includes("schema cache");
+      if (!isMissingRecruitmentTable) {
+        console.error(recruitmentError);
+      }
+    }
+
+    toast("Load cancelled.", "success");
+    speakFeedback({
+      en: "Load cancelled successfully.",
+      hi: "लोड सफलतापूर्वक रद्द किया गया।",
+      te: "లోడ్ విజయవంతంగా రద్దు చేయబడింది.",
+    });
+    addNotification(
+      "Load cancelled",
+      "The load has been released back to available status.",
+      "warning",
+    );
+    await fetchLoads();
+    setProcessingLifecycle(false);
+  }
+
+  function startPickup() {
+    if (!myLoad) return;
+    const card = enrichedLoads.find((item) => item.id === myLoad.id) || null;
+    setSelectedLoad(card || selectedLoad);
+    setActiveTab("map");
+    addNotification(
+      "Pickup reminder",
+      `Navigate to ${myLoad.pickup_city || "pickup point"}. AI route overlays are available in map view.`,
+      "info",
+    );
+  }
+
+  function handleVoiceCommand(command: string) {
+    const normalized = command.toLowerCase().trim();
+
+    const includesAny = (phrases: string[]) =>
+      phrases.some((phrase) => normalized.includes(phrase));
+
+    if (
+      includesAny([
+        "go to dashboard",
+        "open dashboard",
+        "dashboard",
+        "डैशबोर्ड",
+        "డాష్‌బోర్డ్",
+      ])
+    ) {
+      toast("Navigating to dashboard.", "success");
+      speakThenRun(
+        {
+          en: "Yes, navigating to your dashboard",
+          hi: "हाँ, आपका डैशबोर्ड खोल रहा हूँ",
+          te: "సరే, డాష్‌బోర్డ్ కు వెళ్తున్నాం",
+        },
+        () => setActiveTab("dashboard"),
+      );
+      return;
+    }
+
+    if (
+      includesAny([
+        "nearby",
+        "nearby load",
+        "show nearby loads",
+        "nearby loads",
+        "near by",
+        "पास",
+        "पास के लोड",
+        "नज़दीकी लोड",
+        "సమీప",
+        "దగ్గర",
+        "సమీప లోడ్లు",
+        "లోడ్లు చూపించు",
+      ])
+    ) {
+      toast("Opening nearby loads.", "success");
+      speakThenRun(
+        {
+          en: "Showing nearby loads",
+          hi: "पास के लोड दिखा रहा हूँ",
+          te: "నికటంలోని లోడ్స్ చూపిస్తున్నాం",
+        },
+        fetchNearbyLoads,
+      );
+      return;
+    }
+
+    if (
+      includesAny([
+        "assign load",
+        "assign this load",
+        "लोड असाइन",
+        "లోడ్ అసైన్",
+      ])
+    ) {
+      if (selectedLoad && canAcceptLoad(selectedLoad)) {
+        const source: LoadSource =
+          activeTab === "recommended" ? "recommended" : "nearby";
+        toast("Assigning selected load.", "success");
+        speakThenRun(
+          {
+            en: "Load assigned successfully",
+            hi: "लोड सफलतापूर्वक असाइन किया गया",
+            te: "లోడ్ విజయవంతంగా కేటాయించబడింది",
+          },
+          () => {
+            void acceptLoad(selectedLoad, source);
+          },
+        );
+      } else {
+        toast("Select a nearby or recommended load first.", "info");
+        speakFeedback({
+          en: "Please select a load first.",
+          hi: "कृपया पहले एक लोड चुनें।",
+          te: "దయచేసి ముందుగా ఒక లోడ్ ఎంచుకోండి.",
+        });
+      }
+      return;
+    }
+
+    if (
+      includesAny([
+        "recommended",
+        "recommend",
+        "suggested",
+        "सुझाए गए",
+        "रिकमेंडेड",
+        "రికమెండెడ్",
+        "సూచించిన",
+        "సిఫార్సు",
+      ])
+    ) {
+      setActiveTab("recommended");
+      toast("Opening recommended loads.", "success");
+      speakFeedback({
+        en: "Showing recommended loads.",
+        hi: "सुझाए गए लोड दिखा रहा हूँ।",
+        te: "సూచించిన లోడ్లు చూపిస్తున్నాను.",
+      });
+      return;
+    }
+
+    if (
+      includesAny([
+        "analytics",
+        "performance",
+        "विश्लेषण",
+        "प्रदर्शन",
+        "విశ్లేషణ",
+        "పర్ఫార్మెన్స్",
+      ])
+    ) {
+      setActiveTab("analytics");
+      toast("Opening analytics.", "success");
+      speakFeedback({
+        en: "Opening analytics.",
+        hi: "विश्लेषण पेज खोल रहा हूँ।",
+        te: "అనలిటిక్స్ తెరవబడుతోంది.",
+      });
+      return;
+    }
+
+    if (
+      includesAny([
+        "map",
+        "show map",
+        "open map",
+        "route",
+        "मैप",
+        "मैप खोलो",
+        "रूट",
+        "మ్యాప్",
+        "పటం",
+        "రూట్",
+      ])
+    ) {
+      openMapView();
+      toast("Opening map view.", "success");
+      speakFeedback({
+        en: "Opening map view.",
+        hi: "मैप दृश्य खोल रहा हूँ।",
+        te: "మ్యాప్ వీక్షణ తెరవబడుతోంది.",
+      });
+      return;
+    }
+
+    if (
+      includesAny([
+        "active",
+        "assigned",
+        "एक्टिव",
+        "असाइन",
+        "యాక్టివ్",
+        "అసైన్",
+      ])
+    ) {
+      setActiveTab("active");
+      toast("Opening active loads.", "success");
+      speakFeedback({
+        en: "Opening active loads.",
+        hi: "सक्रिय लोड खोल रहा हूँ।",
+        te: "క్రియాశీల లోడ్లు తెరవబడుతున్నాయి.",
+      });
+      return;
+    }
+
+    toast(`Voice command received: ${command}`, "info");
+  }
+
+  function applyFallbackLocation(cityName: string) {
+    const city = INDIA_CITIES.find((item) => item.name === cityName);
+    if (!city) return;
+    setDriverPos([city.lat, city.lng]);
+    setDriverCity(city.name);
+    setShowLocationFallback(false);
+    setLocationError("");
+    syncDriverLocation(city.lat, city.lng);
+  }
+
+  function renderHistory() {
+    if (!history.length) {
+      return (
+        <div className="rounded-[1.75rem] border border-dashed border-zinc-200 dark:border-zinc-800 px-5 py-12 text-center text-sm text-[rgb(var(--muted))]">
+          {t("noCompletedTrips")}
+        </div>
+      );
+    }
+
+    return (
+      <div className="grid grid-cols-1 xl:grid-cols-2 gap-4">
+        {history.map((load) => (
+          <article
+            key={load.id}
+            className="rounded-[1.6rem] border border-white/20 dark:border-zinc-800 bg-white/75 dark:bg-zinc-950/70 backdrop-blur-xl shadow-lg shadow-black/5 px-5 py-5"
+          >
+            <div className="flex items-center justify-between gap-3">
+              <div>
+                <p className="text-sm font-semibold">
+                  Load #{load.id.slice(0, 8)}
+                </p>
+                <p className="text-xs text-[rgb(var(--muted))] mt-1">
+                  {new Date(load.created_at).toLocaleDateString("en-IN")}
+                </p>
+              </div>
+              <span className="text-xs font-semibold px-3 py-1.5 rounded-full bg-emerald-100 dark:bg-emerald-900/20 text-emerald-700 dark:text-emerald-300">
+                {t("delivered")}
+              </span>
+            </div>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 mt-4">
+              <div className="rounded-2xl bg-zinc-50 dark:bg-zinc-900 px-4 py-3">
+                <p className="text-xs text-[rgb(var(--muted))] mb-1">
+                  {t("pickup")}
+                </p>
+                <p className="font-semibold text-sm">
+                  {load.pickup_city ||
+                    `${load.pickup_lat.toFixed(3)}, ${load.pickup_lng.toFixed(3)}`}
+                </p>
+              </div>
+              <div className="rounded-2xl bg-zinc-50 dark:bg-zinc-900 px-4 py-3">
+                <p className="text-xs text-[rgb(var(--muted))] mb-1">
+                  {t("drop")}
+                </p>
+                <p className="font-semibold text-sm">
+                  {load.drop_city ||
+                    `${load.drop_lat.toFixed(3)}, ${load.drop_lng.toFixed(3)}`}
+                </p>
+              </div>
+            </div>
+            <div className="mt-4 flex flex-wrap items-center gap-3 text-sm">
+              {ratingsByLoad[load.id] ? (
+                <span className="text-[rgb(var(--muted))]">
+                  {t("ratingLabel")} {ratingsByLoad[load.id].rating}/5
+                  {ratingsByLoad[load.id].comment
+                    ? ` • ${ratingsByLoad[load.id].comment}`
+                    : ""}
+                </span>
+              ) : (
+                <span className="text-[rgb(var(--muted))]">
+                  {t("noRatingSubmitted")}
+                </span>
+              )}
+            </div>
+          </article>
+        ))}
+      </div>
+    );
+  }
+
+  function renderHelp() {
+    return (
+      <section className="rounded-[1.75rem] border border-white/20 dark:border-zinc-800 bg-white/75 dark:bg-zinc-950/70 backdrop-blur-xl shadow-lg shadow-black/5 px-5 py-5">
+        <h2 className="font-display text-xl font-bold">
+          {t("helpAndSupport")}
+        </h2>
+        <p className="text-sm text-[rgb(var(--muted))] mt-1">
+          {t("helpSubtitle")}
+        </p>
+        <div className="mt-6 rounded-[1.5rem] bg-gradient-to-br from-brand-500 to-cyan-500 text-white px-5 py-6 max-w-xl">
+          <p className="text-sm uppercase tracking-[0.28em] text-cyan-100">
+            {t("logisticsSupport24")}
+          </p>
+          <p className="font-display text-3xl font-bold mt-3">
+            {t("logisticsSupportPhone")}
+          </p>
+          <p className="text-sm text-cyan-100 mt-3">
+            {t("contactDispatchSupport")}
+          </p>
+        </div>
+      </section>
+    );
+  }
+
+  const dashboardContent = (
+    <div className="space-y-5">
+      <DriverStatsCards
+        activeLoadCount={myLoad ? 1 : 0}
+        totalDeliveries={history.length}
+        driverRating={ratingSummary.avg}
+        loadEfficiencyScore={averageEfficiency}
+        routeSafetyScore={averageSafety}
+        trends={{
+          active: myLoad
+            ? "AI route monitoring active"
+            : "Ready for assignment",
+          deliveries: `${history.length} completed lifecycle deliveries`,
+          rating: `${ratingSummary.count} rating${ratingSummary.count === 1 ? "" : "s"} received`,
+          efficiency: `${recommendedLoads.length} loads scored by AI engine`,
+          safety: `Traffic + accident risk weighted`,
+        }}
+      />
+
+      <AIAdvisor suggestions={aiSuggestions} />
+
+      <div className="grid grid-cols-1 2xl:grid-cols-[1.45fr_0.95fr] gap-5">
+        <NearbyLoads
+          loads={nearbyLoads.slice(0, 6)}
+          selectedLoadId={selectedLoad?.id}
+          onViewDetails={(load) => {
+            setSelectedLoad(load);
+            setActiveTab("map");
+          }}
+          onAcceptLoad={(load) => acceptLoad(load, "nearby")}
+          accepting={accepting}
+          hasActiveLoad={Boolean(myLoad)}
+          canAcceptLoad={canAcceptLoad}
+          shipperInsights={shipperInsights}
+        />
+        <ActiveLoadPanel
+          load={myLoad}
+          shipperProfile={shipperProfile}
+          onAcceptLoad={() => myLoad && acceptLoad(myLoad, "nearby")}
+          onStartTrip={() => myLoad && startTrip(myLoad.id)}
+          onCancelLoad={cancelActiveLoad}
+          onMarkDelivered={() => myLoad && markLoadDelivered(myLoad.id)}
+          processing={processingLifecycle}
+        />
+      </div>
+
+      <DriverMapPanel
+        loads={driverMapLoads}
+        selectedLoad={selectedLoad || myLoad}
+        onSelectLoad={(load) => {
+          const selected = enrichedLoads.find((item) => item.id === load.id);
+          if (selected) {
+            setSelectedLoad(selected);
+          } else if (myLoad?.id === load.id) {
+            setSelectedLoad(load as DriverLoadCard);
+          }
+        }}
+        driverPosition={driverPos}
+        highlightedLoadIds={returnTripLoads.map((load) => load.id)}
+        workHeatZones={heatZones}
+      />
+
+      <div className="grid grid-cols-1 2xl:grid-cols-[1.2fr_0.8fr] gap-5">
+        <RecommendedLoads
+          loads={recommendedLoads}
+          onViewDetails={(load) => {
+            setSelectedLoad(load);
+            setActiveTab("map");
+          }}
+          onAcceptLoad={(load) => acceptLoad(load, "recommended")}
+          accepting={accepting}
+          hasActiveLoad={Boolean(myLoad)}
+        />
+        <NearbyLoads
+          title={t("returnTripOpportunities")}
+          loads={returnTripLoads}
+          selectedLoadId={selectedLoad?.id}
+          onViewDetails={(load) => {
+            setSelectedLoad(load);
+            setActiveTab("map");
+          }}
+          onAcceptLoad={(load) => acceptLoad(load, "return")}
+          accepting={accepting}
+          hasActiveLoad={Boolean(myLoad)}
+          canAcceptLoad={canAcceptLoad}
+          shipperInsights={shipperInsights}
+          emptyMessage={t("returnTripEmptyMsg")}
+        />
+      </div>
+
+      {renderHelp()}
+    </div>
+  );
+
   return (
     <>
-      <div className="flex h-screen overflow-hidden bg-[rgb(var(--bg))]">
+      <div className="min-h-screen bg-[rgb(var(--bg))] flex overflow-hidden">
         <Sidebar
           profile={profile}
-          activeTab={tab}
-          tabs={TABS}
-          onTabChange={setTab}
+          activeTab={activeTab}
+          tabs={tabs}
+          onTabChange={(tab) => setActiveTab(tab as DriverTab)}
           onLogout={onLogout}
           darkToggle={<DarkToggle dark={dark} toggle={toggle} />}
+          isOpen={sidebarOpen}
+          onClose={() => setSidebarOpen(false)}
         />
 
-        {driverCity && (
-          <div className="absolute top-6 left-6 z-40 bg-white dark:bg-zinc-900 rounded-lg p-3 shadow-lg">
-            <p className="text-xs text-[rgb(var(--muted))] mb-1">
-              📍 Your Location
-            </p>
-            <p className="font-semibold text-sm mb-2">{driverCity}</p>
-            <button
-              onClick={() => {
-                setDriverCity("");
-                setDriverPoint(null);
-                setCitySuggestions([]);
-                setSearchInput("");
-                setLoads([]); // Clear loads when changing location
-                setLoadingLoads(false); // Ensure loading state is reset
-                setShowLocationModal(true);
-              }}
-              className="text-xs text-red-500 hover:underline mt-2"
-            >
-              Change Location
-            </button>
-          </div>
-        )}
+        <div className="flex-1 min-w-0 flex flex-col">
+          <Navbar
+            title={t("aiLogisticsDashboard")}
+            subtitle={t("aiLogisticsSubtitle")}
+            locationLabel={driverCity || "Waiting for live location"}
+            onMenuToggle={() => setSidebarOpen(true)}
+            notifications={notifications}
+            onMarkAllRead={() =>
+              setNotifications((items) =>
+                items.map((item) => ({ ...item, unread: false })),
+              )
+            }
+            onNotificationsOpen={() => setActiveTab("notifications")}
+            onVoiceCommand={handleVoiceCommand}
+            onVoiceUnavailable={() =>
+              toast("Voice assistant is not supported in this browser.", "info")
+            }
+            trackingActive={locationTrackingActive}
+            themeToggle={<DarkToggle dark={dark} toggle={toggle} />}
+          />
 
-        <main className="flex-1 overflow-hidden flex flex-col">
-          {/* Header */}
-          <header className="h-16 flex items-center px-6 border-b border-zinc-100 dark:border-zinc-800 bg-[rgb(var(--surface))]/80 backdrop-blur-xl">
-            <h1 className="font-display text-xl font-bold">
-              {tab === "map" && "Find Available Loads"}
-              {tab === "active" && "Active Load"}
-              {tab === "history" && "Delivery History"}
-              {tab === "profile" && "Your Profile"}
-            </h1>
-            {ratingSummary ? (
-              <div className="ml-4 px-3 py-1 rounded-full bg-amber-100 dark:bg-amber-900/30 text-amber-700 dark:text-amber-400 text-xs font-semibold">
-                ⭐ {ratingSummary.avg.toFixed(1)} ({ratingSummary.count})
-              </div>
-            ) : null}
-            {myLoad && (
-              <div className="ml-4 px-3 py-1 rounded-full bg-brand-100 dark:bg-brand-900/30 text-brand-700 dark:text-brand-400 text-xs font-semibold">
-                Load Active
-              </div>
-            )}
-          </header>
-
-          <div className="flex-1 overflow-hidden flex">
-            {/* Map tab */}
-            {tab === "map" && (
-              <>
-                <div
-                  className="flex-1 p-4 min-h-0 relative"
-                  style={{ minHeight: 0 }}
-                >
-                  {mapClickMode === "driver" && (
-                    <div className="absolute top-4 left-1/2 -translate-x-1/2 z-[1000] bg-brand-500 text-white px-6 py-3 rounded-2xl shadow-lg text-sm font-semibold animate-pulse-slow">
-                      Click on map to set your location
-                    </div>
-                  )}
-                  {loadingLoads ? (
-                    <div className="w-full h-full flex items-center justify-center">
-                      <Spinner size="lg" />
-                    </div>
-                  ) : (
-                    <div style={{ height: "100%", minHeight: "500px" }}>
-                      <MapView
-                        loads={loads}
-                        selectedLoad={selectedLoad}
-                        onSelectLoad={setSelectedLoad}
-                        driverPosition={driverPos}
-                        mode="driver"
-                        onMapClick={
-                          mapClickMode === "driver" ? handleMapClick : undefined
-                        }
-                      />
-                    </div>
-                  )}
+          <main className="flex-1 overflow-y-auto px-4 md:px-6 pb-6">
+            <div className="py-5 space-y-5">
+              {locationError ? (
+                <div className="rounded-[1.5rem] border border-amber-200 dark:border-amber-900/40 bg-amber-50 dark:bg-amber-900/10 px-4 py-4 text-sm text-amber-800 dark:text-amber-200 flex items-center justify-between gap-4">
+                  <span>{locationError}</span>
+                  <button
+                    type="button"
+                    className="px-3 py-2 rounded-xl bg-white/80 dark:bg-zinc-900/80 text-xs font-semibold"
+                    onClick={() => setShowLocationFallback(true)}
+                  >
+                    {t("setFallbackLocation")}
+                  </button>
                 </div>
-                {/* Sidebar list */}
-                <aside className="w-80 border-l border-zinc-100 dark:border-zinc-800 overflow-y-auto p-4 space-y-3">
-                  {!driverPoint ? (
-                    <div className="mb-4">
-                      <p className="text-sm text-[rgb(var(--muted))]">
-                        Select your base location to view nearby loads
-                      </p>
-                      <div className="relative mt-2">
-                        <input
-                          className="input-field"
-                          placeholder="Search city or use map..."
-                          value={driverCity}
-                          onChange={(e) =>
-                            handleDriverCitySearch(e.target.value)
-                          }
-                        />
-                        {citySuggestions.length > 0 && (
-                          <div className="absolute z-50 top-full left-0 right-0 mt-1 bg-[rgb(var(--surface))] border border-zinc-200 dark:border-zinc-700 rounded-xl shadow-xl overflow-hidden">
-                            {citySuggestions.map((c) => (
-                              <button
-                                key={c.name}
-                                type="button"
-                                className="w-full text-left px-4 py-2.5 text-sm hover:bg-zinc-50 dark:hover:bg-zinc-800 transition-colors"
-                                onClick={() => selectDriverCity(c)}
+              ) : null}
+
+              <section className="rounded-[1.5rem] border border-white/20 dark:border-zinc-800 bg-white/80 dark:bg-zinc-950/70 backdrop-blur-xl shadow-lg shadow-black/5 px-4 py-4">
+                <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-3">
+                  <div>
+                    <p className="text-sm font-semibold inline-flex items-center gap-2">
+                      <Languages className="w-4 h-4" />
+                      Voice Assistant
+                    </p>
+                    <p className="text-xs text-[rgb(var(--muted))] mt-1">
+                      Supports English / हिंदी / తెలుగు
+                    </p>
+                  </div>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <select
+                      className="px-3 py-2 rounded-xl bg-zinc-100 dark:bg-zinc-800 text-xs font-semibold"
+                      value={voiceLanguage}
+                      onChange={(event) =>
+                        setVoiceLanguage(event.target.value as VoiceLanguage)
+                      }
+                    >
+                      <option value="en-US">English</option>
+                      <option value="hi-IN">Hindi</option>
+                      <option value="te-IN">Telugu</option>
+                    </select>
+                    <select
+                      className="px-3 py-2 rounded-xl bg-zinc-100 dark:bg-zinc-800 text-xs font-semibold"
+                      value={voiceGender}
+                      onChange={(event) =>
+                        setVoiceGender(event.target.value as VoiceGender)
+                      }
+                    >
+                      <option value="female">Female Voice</option>
+                      <option value="male">Male Voice</option>
+                    </select>
+                    <button
+                      type="button"
+                      className={`px-3 py-2 rounded-xl text-xs font-semibold inline-flex items-center gap-2 ${listening ? "bg-rose-500 text-white" : "bg-brand-500 hover:bg-brand-600 text-white"}`}
+                      onClick={startVoiceListening}
+                      disabled={!browserSupportsSpeechRecognition}
+                    >
+                      <Mic className="w-4 h-4" />
+                      Start Listening
+                    </button>
+                    <button
+                      type="button"
+                      className="px-3 py-2 rounded-xl bg-zinc-100 dark:bg-zinc-800 text-xs font-semibold inline-flex items-center gap-2"
+                      onClick={() => SpeechRecognition.stopListening()}
+                    >
+                      <MicOff className="w-4 h-4" />
+                      Stop
+                    </button>
+                    <button
+                      type="button"
+                      className="px-3 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-600 text-white text-xs font-semibold"
+                      onClick={executeVoiceCommandFromTranscript}
+                      disabled={!transcript.trim()}
+                    >
+                      Execute Command
+                    </button>
+                    <button
+                      type="button"
+                      className="px-3 py-2 rounded-xl bg-zinc-100 dark:bg-zinc-800 text-xs font-semibold"
+                      onClick={() => resetTranscript()}
+                      disabled={!transcript.trim()}
+                    >
+                      Reset
+                    </button>
+                    <button
+                      type="button"
+                      className={`px-3 py-2 rounded-xl text-xs font-semibold inline-flex items-center gap-2 ${debugRealtime ? "bg-amber-500 text-white" : "bg-zinc-100 dark:bg-zinc-800"}`}
+                      onClick={() => setDebugRealtime((value) => !value)}
+                    >
+                      <Bug className="w-4 h-4" />
+                      Debug {debugRealtime ? "On" : "Off"}
+                    </button>
+                  </div>
+                </div>
+                <p className="text-xs text-[rgb(var(--muted))] mt-3 break-words">
+                  Transcript: {transcript || "(listening output appears here)"}
+                </p>
+                {!browserSupportsSpeechRecognition ? (
+                  <p className="text-xs text-rose-500 mt-2">
+                    Your browser does not support voice recognition.
+                  </p>
+                ) : null}
+              </section>
+
+              {loading ? (
+                <div className="h-[60vh] flex items-center justify-center">
+                  <Spinner size="lg" />
+                </div>
+              ) : (
+                <>
+                  {activeTab === "dashboard" && dashboardContent}
+
+                  {activeTab === "nearby" && (
+                    <NearbyLoads
+                      loads={nearbyLoads}
+                      selectedLoadId={selectedLoad?.id}
+                      onViewDetails={(load) => setSelectedLoad(load)}
+                      onAcceptLoad={(load) => acceptLoad(load, "nearby")}
+                      accepting={accepting}
+                      hasActiveLoad={Boolean(myLoad)}
+                      canAcceptLoad={canAcceptLoad}
+                      shipperInsights={shipperInsights}
+                    />
+                  )}
+
+                  {activeTab === "recommended" && (
+                    <RecommendedLoads
+                      loads={recommendedLoads}
+                      onViewDetails={(load) => {
+                        setSelectedLoad(load);
+                        setActiveTab("map");
+                      }}
+                      onAcceptLoad={(load) => acceptLoad(load, "recommended")}
+                      accepting={accepting}
+                      hasActiveLoad={Boolean(myLoad)}
+                    />
+                  )}
+
+                  {activeTab === "active" && (
+                    <div className="space-y-5">
+                      {assignedLoads.length > 0 ? (
+                        <section className="rounded-[1.75rem] border border-white/20 dark:border-zinc-800 bg-white/75 dark:bg-zinc-950/70 backdrop-blur-xl shadow-lg shadow-black/5 px-5 py-5">
+                          <div className="flex items-center justify-between mb-4">
+                            <h2 className="font-display text-xl font-bold">
+                              Assigned Loads
+                            </h2>
+                            <span className="text-xs font-semibold px-3 py-1.5 rounded-full bg-brand-50 dark:bg-brand-900/20 text-brand-600 dark:text-brand-400">
+                              {assignedLoads.length}
+                            </span>
+                          </div>
+                          <div className="grid grid-cols-1 xl:grid-cols-2 gap-4">
+                            {assignedLoads.map((load) => (
+                              <article
+                                key={load.id}
+                                className="rounded-[1.35rem] border border-zinc-200 dark:border-zinc-800 px-4 py-4 bg-white/70 dark:bg-zinc-900/70"
                               >
-                                {c.name}
-                              </button>
+                                <div className="flex items-center justify-between gap-3">
+                                  <p className="text-sm font-semibold">
+                                    Load #{load.id.slice(0, 8)}
+                                  </p>
+                                  <span className="text-xs font-semibold px-2.5 py-1 rounded-full bg-zinc-100 dark:bg-zinc-800 capitalize">
+                                    {load.status.replace("_", " ")}
+                                  </span>
+                                </div>
+                                <p className="text-xs text-[rgb(var(--muted))] mt-2">
+                                  {(load.pickup_city ||
+                                    `${load.pickup_lat.toFixed(3)}, ${load.pickup_lng.toFixed(3)}`) +
+                                    " → " +
+                                    (load.drop_city ||
+                                      `${load.drop_lat.toFixed(3)}, ${load.drop_lng.toFixed(3)}`)}
+                                </p>
+                                <p className="text-xs text-[rgb(var(--muted))] mt-1">
+                                  Weight: {load.cargo_weight || "N/A"} tons
+                                </p>
+                                <p className="text-xs text-[rgb(var(--muted))] mt-1">
+                                  Shipper:{" "}
+                                  {shipperInsights[load.shipper_id]
+                                    ?.companyName || "Shipper"}
+                                </p>
+                                <p className="text-xs text-[rgb(var(--muted))] mt-1">
+                                  Phone:{" "}
+                                  {shipperInsights[load.shipper_id]?.phone ||
+                                    "N/A"}
+                                </p>
+                                <div className="mt-3 flex items-center gap-2">
+                                  <button
+                                    type="button"
+                                    className="px-3 py-2 rounded-xl bg-zinc-100 dark:bg-zinc-800 text-xs font-semibold"
+                                    onClick={() =>
+                                      setSelectedLoad(
+                                        enrichedLoads.find(
+                                          (item) => item.id === load.id,
+                                        ) || null,
+                                      )
+                                    }
+                                  >
+                                    View
+                                  </button>
+                                  {load.status === "assigned" ? (
+                                    <button
+                                      type="button"
+                                      className="px-3 py-2 rounded-xl bg-brand-500 hover:bg-brand-600 text-white text-xs font-semibold"
+                                      disabled={accepting}
+                                      onClick={() => acceptLoad(load, "nearby")}
+                                    >
+                                      Accept Load
+                                    </button>
+                                  ) : load.status === "in_transit" ? (
+                                    <button
+                                      type="button"
+                                      className="px-3 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-600 text-white text-xs font-semibold"
+                                      disabled={processingLifecycle}
+                                      onClick={() => markLoadDelivered(load.id)}
+                                    >
+                                      Mark as Delivered
+                                    </button>
+                                  ) : (
+                                    <button
+                                      type="button"
+                                      className="px-3 py-2 rounded-xl bg-indigo-500 hover:bg-indigo-600 text-white text-xs font-semibold"
+                                      disabled={processingLifecycle}
+                                      onClick={() => startTrip(load.id)}
+                                    >
+                                      Start Trip
+                                    </button>
+                                  )}
+                                </div>
+                              </article>
                             ))}
                           </div>
-                        )}
-                      </div>
-                      <button
-                        type="button"
-                        className="mt-2 text-sm text-brand-600 dark:text-brand-400 underline"
-                        onClick={() => setMapClickMode("driver")}
-                      >
-                        Pick on map
-                      </button>
-                    </div>
-                  ) : (
-                    <div className="mb-4 flex items-center justify-between">
-                      <p className="text-sm text-[rgb(var(--muted))]">
-                        Location: {driverCity}
-                      </p>
-                      <button
-                        className="text-xs underline"
-                        onClick={() => {
-                          setDriverPoint(null);
-                          setDriverCity("");
-                          setCitySuggestions([]);
-                          setSearchInput("");
-                          setLoads([]); // Clear loads when changing location
-                          setLoadingLoads(false); // Ensure loading state is reset
-                        }}
-                      >
-                        change
-                      </button>
-                    </div>
-                  )}
-                  <p className="text-sm text-[rgb(var(--muted))] font-medium">
-                    {driverCity
-                      ? `${loads.length} loads in ${getStateFromCity(driverCity)}`
-                      : `Loads available`}
-                  </p>
-                  {selectedLoad && shipperProfile && (
-                    <div className="mb-3 p-3 rounded-xl bg-zinc-50 dark:bg-zinc-800">
-                      <p className="text-xs text-[rgb(var(--muted))] mb-1">
-                        Shipper
-                      </p>
-                      <p className="text-sm font-medium">
-                        {shipperProfile.full_name}
-                      </p>
-                      <p className="text-xs">Phone: {shipperProfile.phone}</p>
-                      {shipperProfile.company_name && (
-                        <p className="text-xs">
-                          Company: {shipperProfile.company_name}
-                        </p>
-                      )}
-                    </div>
-                  )}
-                  {loads.length === 0 && !loadingLoads && driverCity && (
-                    <div className="text-center py-12 text-[rgb(var(--muted))]">
-                      <div className="text-4xl mb-2">📭</div>
-                      <p className="text-sm">
-                        No loads in {getStateFromCity(driverCity)} right now
-                      </p>
-                    </div>
-                  )}
-                  {loads.map((load) => (
-                    <LoadCard
-                      key={load.id}
-                      load={load}
-                      selected={selectedLoad?.id === load.id}
-                      onClick={() =>
-                        setSelectedLoad(
-                          selectedLoad?.id === load.id ? null : load,
-                        )
-                      }
-                      action={
-                        <button
-                          className="btn-primary text-sm py-2 px-4 w-full mt-3 flex items-center justify-center gap-2"
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            acceptLoad(load);
-                          }}
-                          disabled={accepting || !!myLoad}
-                        >
-                          {accepting ? <Spinner size="sm" /> : null}
-                          {myLoad ? "Already on a load" : "Accept Load"}
-                        </button>
-                      }
-                    />
-                  ))}
-                </aside>
-              </>
-            )}
+                        </section>
+                      ) : null}
 
-            {/* Profile tab */}
-            {tab === "profile" && (
-              <div className="flex-1 overflow-y-auto">
-                <ProfilePage profile={profile} onUpdate={onProfileUpdate} />
-              </div>
-            )}
-
-            {/* Active tab */}
-            {tab === "active" && (
-              <div className="flex-1 flex">
-                <div className="flex-1 p-4 min-h-0" style={{ minHeight: 0 }}>
-                  {myLoad ? (
-                    <div style={{ height: "100%", minHeight: "500px" }}>
-                      <MapView
-                        loads={[myLoad]}
+                      <ActiveLoadPanel
+                        load={myLoad}
+                        shipperProfile={shipperProfile}
+                        onAcceptLoad={() =>
+                          myLoad && acceptLoad(myLoad, "nearby")
+                        }
+                        onStartTrip={() => myLoad && startTrip(myLoad.id)}
+                        onCancelLoad={cancelActiveLoad}
+                        onMarkDelivered={() =>
+                          myLoad && markLoadDelivered(myLoad.id)
+                        }
+                        processing={processingLifecycle}
+                      />
+                      <DriverMapPanel
+                        loads={myLoad ? [myLoad] : nearbyLoads}
                         selectedLoad={myLoad}
-                        onSelectLoad={() => {}}
+                        onSelectLoad={(load) => {
+                          const selected = enrichedLoads.find(
+                            (item) => item.id === load.id,
+                          );
+                          if (selected) setSelectedLoad(selected);
+                        }}
                         driverPosition={driverPos}
-                        mode="driver"
+                        workHeatZones={heatZones}
                       />
                     </div>
-                  ) : (
-                    <div className="h-full flex items-center justify-center text-[rgb(var(--muted))]">
-                      <div className="text-center">
-                        <div className="text-5xl mb-3">🚛</div>
-                        <p className="font-semibold">No active load</p>
-                        <p className="text-sm mt-1">
-                          Accept a load from the map view
-                        </p>
-                      </div>
+                  )}
+
+                  {activeTab === "notifications" && (
+                    <NotificationsPagePanel
+                      title="Driver Notifications"
+                      notifications={notifications}
+                      onMarkAllRead={() =>
+                        setNotifications((items) =>
+                          items.map((item) => ({ ...item, unread: false })),
+                        )
+                      }
+                    />
+                  )}
+
+                  {activeTab === "history" && renderHistory()}
+
+                  {activeTab === "map" && (
+                    <DriverMapPanel
+                      loads={driverMapLoads}
+                      selectedLoad={selectedLoad || myLoad}
+                      onSelectLoad={(load) => {
+                        const selected = enrichedLoads.find(
+                          (item) => item.id === load.id,
+                        );
+                        if (selected) {
+                          setSelectedLoad(selected);
+                        } else if (myLoad?.id === load.id) {
+                          setSelectedLoad(load as DriverLoadCard);
+                        }
+                      }}
+                      driverPosition={driverPos}
+                      highlightedLoadIds={returnTripLoads.map(
+                        (load) => load.id,
+                      )}
+                      workHeatZones={heatZones}
+                    />
+                  )}
+
+                  {activeTab === "analytics" && (
+                    <DriverAnalytics
+                      cargoTypeDistribution={cargoTypeDistribution}
+                      deliveriesPerWeek={deliveriesPerWeek}
+                      routeSafetyByLoad={routeSafetyByLoad}
+                      acceptedLoads={acceptedRecommendations}
+                      totalRecommendations={Math.max(
+                        recommendedLoads.length,
+                        1,
+                      )}
+                    />
+                  )}
+
+                  {activeTab === "profile" && (
+                    <div className="rounded-[1.75rem] border border-white/20 dark:border-zinc-800 bg-white/75 dark:bg-zinc-950/70 backdrop-blur-xl shadow-lg shadow-black/5">
+                      <ProfilePage
+                        profile={profile}
+                        onUpdate={onProfileUpdate}
+                      />
                     </div>
                   )}
-                </div>
-                {myLoad && (
-                  <aside className="w-80 border-l border-zinc-100 dark:border-zinc-800 p-6">
-                    <h3 className="font-display font-bold mb-4">
-                      Current Load
-                    </h3>
-                    <LoadCard load={myLoad} selected />
 
-                    {/* shipper info */}
-                    {shipperProfile && (
-                      <div className="mt-4 p-4 rounded-2xl bg-zinc-50 dark:bg-zinc-800">
-                        <p className="text-xs text-[rgb(var(--muted))] mb-1">
-                          Shipper
-                        </p>
-                        <p className="text-sm font-medium">
-                          {shipperProfile.full_name}
-                        </p>
-                        <p className="text-xs">Phone: {shipperProfile.phone}</p>
-                        {shipperProfile.company_name && (
-                          <p className="text-xs">
-                            Company: {shipperProfile.company_name}
-                          </p>
-                        )}
-                        {shipperProfile.gst_number && (
-                          <p className="text-xs">
-                            GST: {shipperProfile.gst_number}
-                          </p>
-                        )}
-                      </div>
-                    )}
-
-                    <div className="mt-4 p-4 rounded-2xl bg-zinc-50 dark:bg-zinc-800">
-                      <p className="text-sm font-medium mb-2 text-[rgb(var(--muted))]">
-                        Status
-                      </p>
-                      <div className="flex itemscenter gap-2">
-                        <div className="w-2 h-2 rounded-full bg-brand-500 animate-pulse" />
-                        <span className="text-sm font-semibold capitalize">
-                          {myLoad.status.replace("_", " ")}
-                        </span>
-                      </div>
-                    </div>
-
-                    {/* driver actions */}
-                    <div className="mt-6 space-y-3">
-                      {myLoad.status !== "delivered" && (
-                        <button
-                          className="btn-secondary w-full"
-                          onClick={cancelMyLoad}
-                          disabled={cancelling}
-                        >
-                          {cancelling ? <Spinner size="sm" /> : null}
-                          Cancel Load
-                        </button>
-                      )}
-                      {(myLoad.status === "in_transit" ||
-                        myLoad.status === "assigned") && (
-                        <button
-                          className="btn-primary w-full"
-                          onClick={driverMarkDelivered}
-                          disabled={completing}
-                        >
-                          {completing ? <Spinner size="sm" /> : null}
-                          Mark Delivered
-                        </button>
-                      )}
-                    </div>
-                  </aside>
-                )}
-              </div>
-            )}
-
-            {/* History tab */}
-            {tab === "history" && (
-              <div className="flex-1 p-6 overflow-y-auto">
-                <div className="max-w-2xl mx-auto space-y-3">
-                  {history.length === 0 ? (
-                    <div className="text-center py-20 text-[rgb(var(--muted))]">
-                      <div className="text-5xl mb-3">📋</div>
-                      <p>No deliveries yet</p>
-                    </div>
-                  ) : (
-                    history.map((load) => (
-                      <div key={load.id} className="glass-card">
-                        <div className="flex items-center justify-between mb-3">
-                          <div>
-                            <p className="text-sm font-semibold">
-                              Load #{load.id.slice(0, 8)}
-                            </p>
-                            <p className="text-xs text-[rgb(var(--muted))]">
-                              {new Date(load.created_at).toLocaleDateString(
-                                "en-IN",
-                              )}
-                            </p>
-                          </div>
-                          <span className="text-xs bg-emerald-100 dark:bg-emerald-900/30 text-emerald-700 dark:text-emerald-400 px-2 py-0.5 rounded-full">
-                            Delivered
-                          </span>
-                        </div>
-
-                        {/* Pickup and Drop locations */}
-                        <div className="grid grid-cols-2 gap-3 mb-3">
-                          <div className="p-2 rounded-lg bg-zinc-50 dark:bg-zinc-800">
-                            <p className="text-xs text-[rgb(var(--muted))] mb-0.5">
-                              Pickup
-                            </p>
-                            <p className="text-xs font-medium">
-                              {load.pickup_city ||
-                                `${load.pickup_lat.toFixed(3)}, ${load.pickup_lng.toFixed(3)}`}
-                            </p>
-                          </div>
-                          <div className="p-2 rounded-lg bg-zinc-50 dark:bg-zinc-800">
-                            <p className="text-xs text-[rgb(var(--muted))] mb-0.5">
-                              Drop
-                            </p>
-                            <p className="text-xs font-medium">
-                              {load.drop_city ||
-                                `${load.drop_lat.toFixed(3)}, ${load.drop_lng.toFixed(3)}`}
-                            </p>
-                          </div>
-                        </div>
-
-                        {/* Shipper details */}
-                        {load.shipper_id && (
-                          <div className="p-2 rounded-lg bg-zinc-50 dark:bg-zinc-800">
-                            <p className="text-xs text-[rgb(var(--muted))] mb-1">
-                              Shipper
-                            </p>
-                            <p className="text-xs font-medium">
-                              {(() => {
-                                // Fetch shipper info from visible state or show loading
-                                if (shipperProfile?.id === load.shipper_id) {
-                                  return shipperProfile.full_name;
-                                }
-                                return `Shipper ID: ${load.shipper_id.slice(0, 8)}`;
-                              })()}
-                            </p>
-                          </div>
-                        )}
-
-                        {/* Rating received */}
-                        {ratingsByLoad[load.id] && (
-                          <div className="p-2 rounded-lg bg-zinc-50 dark:bg-zinc-800 mt-2">
-                            <p className="text-xs text-[rgb(var(--muted))] mb-1">
-                              Rating
-                            </p>
-                            <div className="flex items-center gap-2">
-                              <span className="text-sm font-semibold">
-                                {Array.from({ length: 5 }).map((_, idx) => (
-                                  <span key={idx}>
-                                    {idx < ratingsByLoad[load.id].rating
-                                      ? "⭐"
-                                      : "☆"}
-                                  </span>
-                                ))}
-                              </span>
-                              <span className="text-xs text-[rgb(var(--muted))]">
-                                ({ratingsByLoad[load.id].rating}/5)
-                              </span>
-                            </div>
-                            {ratingsByLoad[load.id].comment && (
-                              <p className="text-xs text-[rgb(var(--muted))] mt-1">
-                                “{ratingsByLoad[load.id].comment}”
-                              </p>
-                            )}
-                          </div>
-                        )}
-                      </div>
-                    ))
-                  )}
-                </div>
-              </div>
-            )}
-          </div>
-        </main>
+                  {activeTab === "help" && renderHelp()}
+                </>
+              )}
+            </div>
+          </main>
+        </div>
 
         <ToastContainer toasts={toasts} remove={removeToast} />
       </div>
 
-      {/* Location Selection Modal - rendered last to be on top */}
-      {showLocationModal && (
-        <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-[9999]">
-          <div className="bg-white dark:bg-zinc-900 rounded-2xl p-8 max-w-md w-full mx-4">
-            <h2 className="font-display text-2xl font-bold mb-2">
-              Select Your Location
-            </h2>
-            <p className="text-sm text-[rgb(var(--muted))] mb-6">
-              Choose your city to see relevant loads in your region
-            </p>
-            <div className="space-y-3">
-              <input
-                type="text"
-                placeholder="Search for a city..."
-                value={searchInput}
-                onChange={(e) => handleDriverCitySearch(e.target.value)}
-                className="w-full px-3 py-2 border border-zinc-300 dark:border-zinc-700 rounded-lg bg-white dark:bg-zinc-800"
-              />
-              {citySuggestions.length > 0 && (
-                <div className="max-h-64 overflow-y-auto space-y-2">
-                  {citySuggestions.slice(0, 10).map((city) => (
-                    <button
-                      key={city.name}
-                      onClick={() => selectDriverCity(city)}
-                      className="w-full text-left px-3 py-2 rounded-lg hover:bg-zinc-100 dark:hover:bg-zinc-800 transition"
-                    >
-                      {city.name}
-                    </button>
-                  ))}
-                </div>
-              )}
+      {showLocationFallback ? (
+        <div className="fixed inset-0 z-50 bg-black/55 backdrop-blur-sm flex items-center justify-center p-4">
+          <div className="w-full max-w-lg rounded-[1.75rem] border border-white/20 dark:border-zinc-800 bg-white/95 dark:bg-zinc-950/95 backdrop-blur-2xl shadow-2xl shadow-black/20 px-6 py-6">
+            <div className="flex items-center justify-between gap-4 mb-5">
+              <div>
+                <h2 className="font-display text-2xl font-bold">
+                  Set fallback location
+                </h2>
+                <p className="text-sm text-[rgb(var(--muted))] mt-1">
+                  Use this only if browser GPS is blocked.
+                </p>
+              </div>
               <button
-                onClick={() => {
-                  setMapClickMode("driver");
-                  setShowLocationModal(false); // hide modal so map is clickable
-                }}
-                className="w-full btn-secondary mt-4"
+                type="button"
+                className="text-sm font-semibold text-[rgb(var(--muted))]"
+                onClick={() => setShowLocationFallback(false)}
               >
-                Or click on map
+                Close
               </button>
+            </div>
+            <input
+              type="text"
+              value={locationSearch}
+              onChange={(event) => setLocationSearch(event.target.value)}
+              placeholder="Search city"
+              className="input-field"
+            />
+            <div className="mt-4 max-h-72 overflow-y-auto space-y-2">
+              {filteredCities.map((city) => (
+                <button
+                  key={city.name}
+                  type="button"
+                  onClick={() => applyFallbackLocation(city.name)}
+                  className="w-full text-left px-4 py-3 rounded-2xl bg-zinc-50 dark:bg-zinc-900 hover:bg-zinc-100 dark:hover:bg-zinc-800 transition-colors"
+                >
+                  <p className="font-semibold">{city.name}</p>
+                  <p className="text-xs text-[rgb(var(--muted))] mt-1">
+                    {city.lat.toFixed(3)}, {city.lng.toFixed(3)}
+                  </p>
+                </button>
+              ))}
             </div>
           </div>
         </div>
-      )}
+      ) : null}
     </>
-  );
-}
-
-function LoadCard({
-  load,
-  selected = false,
-  onClick,
-  action,
-}: {
-  load: Load;
-  selected?: boolean;
-  onClick?: () => void;
-  action?: React.ReactNode;
-}) {
-  return (
-    <div
-      className={`rounded-2xl border-2 p-4 cursor-pointer transition-all duration-200 ${
-        selected
-          ? "border-brand-500 bg-brand-50/50 dark:bg-brand-900/10"
-          : "border-zinc-100 dark:border-zinc-800 bg-[rgb(var(--surface))] hover:border-zinc-200 dark:hover:border-zinc-700"
-      }`}
-      onClick={onClick}
-    >
-      <div className="flex items-start justify-between mb-3">
-        <div>
-          <p className="text-xs font-mono text-[rgb(var(--muted))]">
-            #{load.id.slice(0, 8)}
-          </p>
-        </div>
-        <span
-          className={`text-xs px-2 py-1 rounded-full font-medium ${
-            load.status === "available"
-              ? "bg-emerald-100 dark:bg-emerald-900/30 text-emerald-700 dark:text-emerald-400"
-              : load.status === "assigned"
-                ? "bg-blue-100 dark:bg-blue-900/30 text-blue-700 dark:text-blue-400"
-                : load.status === "in_transit"
-                  ? "bg-amber-100 dark:bg-amber-900/30 text-amber-700 dark:text-amber-400"
-                  : "bg-zinc-100 dark:bg-zinc-800 text-zinc-600 dark:text-zinc-400"
-          }`}
-        >
-          {load.status.replace("_", " ")}
-        </span>
-      </div>
-      <div className="space-y-2 text-sm">
-        <div className="flex items-start gap-2">
-          <span className="text-brand-500 mt-0.5">●</span>
-          <div>
-            <p className="text-[rgb(var(--muted))] text-xs">Pickup</p>
-            <p className="font-medium">
-              {load.pickup_city ||
-                `${load.pickup_lat.toFixed(4)}, ${load.pickup_lng.toFixed(4)}`}
-            </p>
-          </div>
-        </div>
-        <div className="flex items-start gap-2">
-          <span className="text-amber-500 mt-0.5">●</span>
-          <div>
-            <p className="text-[rgb(var(--muted))] text-xs">Drop</p>
-            <p className="font-medium">
-              {load.drop_city ||
-                `${load.drop_lat.toFixed(4)}, ${load.drop_lng.toFixed(4)}`}
-            </p>
-          </div>
-        </div>
-      </div>
-      {action}
-    </div>
   );
 }

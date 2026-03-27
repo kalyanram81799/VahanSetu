@@ -1,0 +1,297 @@
+{
+  "appName": "వాహన సేతు",
+  "returnTripOptimizer": "రిటర్న్ ట్రిప్ ఆప్టిమైజర్",
+  "language": "భాష",
+  "english": "English",
+  "hindi": "हिंदी",
+  "telugu": "తెలుగు",
+  "signIn": "సైన్ ఇన్",
+  "signingIn": "సైన్ ఇన్ అవుతోంది...",
+  "signUp": "సైన్ అప్",
+  "createAccount": "ఖాతా సృష్టించండి",
+  "creating": "సృష్టిస్తోంది...",
+  "login": "లాగిన్",
+  "signup": "సైన్ అప్",
+  "welcomeBack": "తిరిగి వచ్చినందుకు స్వాగతం",
+  "dontHaveAccount": "ఖాతా లేదా?",
+  "alreadyHaveAccount": "ఇప్పటికే ఖాతా ఉందా?",
+  "fullName": "పూర్తి పేరు",
+  "phoneNumber": "ఫోన్ నంబర్",
+  "password": "పాస్‌వర్డ్",
+  "adminAccessCode": "అడ్మిన్ యాక్సెస్ కోడ్",
+  "driver": "డ్రైవర్",
+  "shipper": "షిప్పర్",
+  "admin": "అడ్మిన్",
+  "continue": "కొనసాగించు",
+  "back": "వెనక్కి",
+  "logout": "లాగ్ అవుట్",
+  "signOut": "సైన్ అవుట్",
+  "driverDashboard": "డ్రైవర్ డ్యాష్‌బోర్డ్",
+  "shipperDashboard": "షిప్పర్ డ్యాష్‌బోర్డ్",
+  "adminDashboard": "అడ్మిన్ డ్యాష్‌బోర్డ్",
+  "roleSetup": "ప్రొఫైల్ సెటప్",
+  "submitForApproval": "ఆమోదం కోసం సమర్పించండి",
+  "licensePending": "మీ లైసెన్స్ ఆమోదానికి పెండింగ్‌లో ఉంది.",
+  "licenseRejected": "మీ లైసెన్స్ తిరస్కరించబడింది.",
+  "licenseApproved": "మీ లైసెన్స్ ఆమోదించబడింది.",
+  "pendingApproval": "ఆమోదం పెండింగ్",
+  "accountRejected": "ఖాతా తిరస్కరించబడింది",
+  "accountDisabled": "ఖాతా నిలిపివేయబడింది",
+  "awaitingAdminApproval": "అడ్మిన్ ఆమోదం కోసం వేచి ఉంది",
+  "loading": "లోడ్ అవుతోంది...",
+  "loadingProfile": "మీ ప్రొఫైల్ లోడ్ అవుతోంది...",
+  "loadingApp": "వాహన సేతు లోడ్ అవుతోంది...",
+  "backToSignIn": "సైన్ ఇన్‌కు తిరిగి వెళ్ళు",
+  "backToHome": "హోమ్‌కు వెళ్ళు",
+  "home": "హోమ్",
+  "driverControl": "డ్రైవర్ కంట్రోల్",
+  "shipperWorkspace": "షిప్పర్ వర్క్‌స్పేస్",
+  "adminConsole": "అడ్మిన్ కన్సోల్",
+  "support247": "24/7 లాజిస్టిక్స్ సపోర్ట్",
+  "voiceAssistant": "వాయిస్ అసిస్టెంట్",
+  "openSidebar": "సైడ్‌బార్ తెరువు",
+  "closeSidebar": "సైడ్‌బార్ మూసివేయి",
+  "goBack": "వెనక్కి వెళ్ళు",
+  "aiDriverAssistant": "ఏఐ డ్రైవర్ అసిస్టెంట్",
+  "aiActive": "ఏఐ యాక్టివ్",
+  "aiSuggestionsHint": "లైవ్ రూట్ మరియు ఫ్రైట్ ఇంటెలిజెన్స్ సూచనలు.",
+  "aiWaiting": "లోకేషన్ మరియు లోడ్ డేటా అందుబాటులోకి వచ్చిన వెంటనే సూచనలు కనిపిస్తాయి.",
+  "invalidPhone": "ఫోన్ నంబర్ ఖచ్చితంగా 10 అంకెలు కావాలి.",
+  "somethingWentWrong": "ఏదో తప్పు జరిగింది. మళ్లీ ప్రయత్నించండి.",
+  "failedToLoadUsers": "వినియోగదారులను లోడ్ చేయలేకపోయాం:",
+  "failedToUpdateUser": "వినియోగదారిని అప్డేట్ చేయలేకపోయాం:",
+  "failedToDelete": "తొలగించలేకపోయాం:",
+  "refresh": "రిఫ్రెష్",
+  "overview": "ఓవర్వ్యూ",
+  "drivers": "డ్రైవర్లు",
+  "shippers": "షిప్పర్లు",
+  "auditLog": "ఆడిట్ లాగ్",
+  "settings": "సెట్టింగ్స్",
+  "postLoad": "లోడ్ పోస్ట్ చేయండి",
+  "activeLoads": "యాక్టివ్ లోడ్స్",
+  "track": "ట్రాక్",
+  "history": "చరిత్ర",
+  "profile": "ప్రొఫైల్",
+  "loginSelectRole": "దయచేసి మీ పాత్రను ఎంచుకోండి.",
+  "invalidAdminCode": "చెల్లని అడ్మిన్ యాక్సెస్ కోడ్.",
+  "wrongPhoneOrPassword": "తప్పు ఫోన్ నంబర్ లేదా పాస్‌వర్డ్. దయచేసి తనిఖీ చేసి మళ్లీ ప్రయత్నించండి.",
+  "accountPendingApprovalMessage": "మీ ఖాతా అడ్మిన్ ఆమోదం కోసం పెండింగ్‌లో ఉంది. ఆమోదం తర్వాత మీకు తెలియజేయబడుతుంది.",
+  "reason": "కారణం:",
+  "accountRejectedMessage": "మీ ఖాతాను అడ్మిన్ తిరస్కరించారు.",
+  "contactSupport": "దయచేసి సపోర్ట్‌ను సంప్రదించండి.",
+  "accountDisabledMessage": "మీ ఖాతా తాత్కాలికంగా నిలిపివేయబడింది.",
+  "resubmitLicenseDetails": "దయచేసి మీ లైసెన్స్ వివరాలను మళ్లీ సమర్పించండి.",
+  "licenseRejectedMessage": "మీ లైసెన్స్ ధృవీకరణ తిరస్కరించబడింది.",
+  "licensePendingDashboardBlocked": "మీ లైసెన్స్ అడ్మిన్ ఆమోదం కోసం పెండింగ్‌లో ఉంది. మీరు ఇంకా డ్యాష్‌బోర్డ్‌ను యాక్సెస్ చేయలేరు.",
+  "signInToAccount": "మీ ఖాతాలోకి సైన్ ఇన్ చేయండి",
+  "iAm": "నేను ఒక...",
+  "phonePlaceholder": "98765 43210 (10 అంకెలు)",
+  "enterExact10Digits": "ఖచ్చితంగా 10 అంకెలు నమోదు చేయండి (కంట్రీ కోడ్ లేకుండా)",
+  "validPhoneNumber": "చెల్లుబాటు అయ్యే ఫోన్ నంబర్",
+  "enterSecretCode": "సీక్రెట్ కోడ్ నమోదు చేయండి",
+  "adminCodeHint": "ఈ కోడ్ యాప్ environment లో సెట్ అవుతుంది మరియు అడ్మిన్‌గా సైన్ ఇన్ చేయడానికి అవసరం.",
+  "signupSelectRole": "దయచేసి ఒక పాత్రను ఎంచుకోండి.",
+  "enterFullName": "దయచేసి మీ పూర్తి పేరును నమోదు చేయండి.",
+  "enterPhoneNumber": "దయచేసి మీ ఫోన్ నంబర్ నమోదు చేయండి.",
+  "passwordMinChars": "పాస్‌వర్డ్ కనీసం 6 అక్షరాలు ఉండాలి.",
+  "phoneAlreadyRegistered": "ఈ ఫోన్ నంబర్ ఇప్పటికే నమోదు అయింది. దయచేసి సైన్ ఇన్ చేయండి.",
+  "failedToCreateAccount": "ఖాతా సృష్టించలేకపోయాం. దయచేసి మళ్లీ ప్రయత్నించండి.",
+  "stepOf": "దశ {{step}} / {{total}}",
+  "tellUsWhoYouAre": "ప్రారంభించడానికి మీరు ఎవరో చెప్పండి",
+  "driverSignupDesc": "రిటర్న్ ట్రిప్‌ల కోసం లోడ్లు కనుగొనండి",
+  "shipperSignupDesc": "లోడ్లు పోస్ట్ చేయండి, డెలివరీ ట్రాక్ చేయండి",
+  "adminSignupDesc": "వినియోగదారులు మరియు రేటింగ్స్‌ను నిర్వహించండి",
+  "driverAccount": "డ్రైవర్ ఖాతా",
+  "shipperAccount": "షిప్పర్ ఖాతా",
+  "adminAccount": "అడ్మిన్ ఖాతా",
+  "adminAccountsPurpose": "అడ్మిన్ ఖాతాలు వినియోగదారులు మరియు రేటింగ్స్‌ను నిర్వహించడానికి ఉపయోగిస్తారు",
+  "setYourPassword": "మీ పాస్‌వర్డ్ సెట్ చేయండి",
+  "edit": "సవరించు",
+  "minimum6Chars": "కనీసం 6 అక్షరాలు",
+  "atLeast6Chars": "కనీసం 6 అక్షరాలు అవసరం",
+  "passwordLooksGood": "పాస్‌వర్డ్ బాగుంది",
+  "adminCodeCreateHint": "ఈ కోడ్ యాప్ environment లో సెట్ అవుతుంది మరియు అడ్మిన్ ఖాతా సృష్టించడానికి అవసరం.",
+  "goToSignIn": "సైన్ ఇన్‌కు వెళ్లండి",
+  "locationSyncEvery10Seconds": "ప్రతి 10 సెకన్లకు లొకేషన్ సింక్ అవుతోంది",
+  "liveLocationUnavailable": "లైవ్ లొకేషన్ అందుబాటులో లేదు",
+  "licenseRejectedDetails": "మీ డ్రైవింగ్ లైసెన్స్ తిరస్కరించబడింది. దయచేసి మీ వివరాలను అప్డేట్ చేసి మళ్లీ సమీక్షకు సమర్పించండి.",
+  "adminNote": "అడ్మిన్ గమనిక",
+  "profileUnderReview": "మీ ప్రొఫైల్ సమీక్షలో ఉంది. అడ్మిన్ ఆమోదం తర్వాత మీరు లాగిన్ చేయగలరు.",
+  "accountNotApproved": "మీ ఖాతా ఆమోదించబడలేదు.",
+  "accountTemporarilyDisabled": "మీ ఖాతా తాత్కాలికంగా నిలిపివేయబడింది.",
+  "adminAccountReady": "అడ్మిన్ ఖాతా సిద్ధంగా ఉంది",
+  "adminAccountReadyDesc": "మీ అడ్మిన్ ఖాతా సిద్ధంగా ఉంది. డ్యాష్‌బోర్డ్‌కి కొనసాగండి.",
+  "goToDashboard": "డ్యాష్‌బోర్డ్‌కి వెళ్లండి",
+  "selectTruckType": "దయచేసి ట్రక్ రకం ఎంచుకోండి.",
+  "selectTruckCapacity": "దయచేసి ట్రక్ సామర్థ్యం ఎంచుకోండి.",
+  "enterTruckRegistration": "దయచేసి ట్రక్ రిజిస్ట్రేషన్ నంబర్ నమోదు చేయండి.",
+  "enterDrivingLicense": "దయచేసి మీ డ్రైవింగ్ లైసెన్స్ నంబర్ నమోదు చేయండి.",
+  "invalidLicenseFormat": "తప్పు ఫార్మాట్. ఉపయోగించండి: XX-00-YYYYYY  ఉదా: MH-12-123456",
+  "selectExperienceYears": "దయచేసి డ్రైవింగ్ అనుభవ సంవత్సరాలు ఎంచుకోండి.",
+  "locationAlreadyAdded": "లొకేషన్ ఇప్పటికే జోడించబడింది.",
+  "enterCompanyName": "దయచేసి మీ కంపెనీ పేరు నమోదు చేయండి.",
+  "selectPrimaryCargoType": "దయచేసి ప్రధాన కార్గో రకం ఎంచుకోండి.",
+  "enterBusinessAddress": "దయచేసి మీ వ్యాపార చిరునామా నమోదు చేయండి.",
+  "truckDetails": "ట్రక్ వివరాలు",
+  "drivingLicense": "డ్రైవింగ్ లైసెన్స్",
+  "preferredLocations": "ఇష్టమైన ప్రదేశాలు",
+  "driverProfileSetup": "డ్రైవర్ ప్రొఫైల్ సెటప్",
+  "driverProfileSetupDesc": "ధృవీకరణ కోసం అన్ని దశలు పూర్తి చేసి లోడ్లు స్వీకరించడం ప్రారంభించండి",
+  "tellUsAboutVehicle": "మీ వాహనం గురించి మాకు చెప్పండి",
+  "truckType": "ట్రక్ రకం",
+  "selectType": "రకాన్ని ఎంచుకోండి",
+  "capacityTonnes": "సామర్థ్యం (టన్నులు)",
+  "selectCapacity": "సామర్థ్యాన్ని ఎంచుకోండి",
+  "nextDrivingLicense": "తదుపరి: డ్రైవింగ్ లైసెన్స్",
+  "shipperProfileSetup": "షిప్పర్ ప్రొఫైల్ సెటప్",
+  "shipperProfileSetupDesc": "లోడ్లు పోస్ట్ చేయడం ప్రారంభించడానికి మీ వ్యాపార ప్రొఫైల్‌ను పూర్తి చేయండి",
+  "businessDetails": "వ్యాపార వివరాలు",
+  "cargoAndAddress": "కార్గో & చిరునామా"
+  ,"adminDashboardTitle": "అడ్మిన్ డ్యాష్‌బోర్డ్"
+  ,"adminDashboardSubtitle": "డ్రైవర్లు, షిప్పర్లు మరియు ఆమోదాలను నిర్వహించండి"
+  ,"nPendingCount": "{{count}} పెండింగ్"
+  ,"searchUsersPlaceholder": "వినియోగదారులను వెతకండి..."
+  ,"statusActive": "క్రియాశీలం"
+  ,"statusPending": "పెండింగ్"
+  ,"statusRejected": "తిరస్కరించబడింది"
+  ,"statusDisabled": "నిలిపివేయబడింది"
+  ,"dlPending": "DL పెండింగ్"
+  ,"dlApproved": "DL ఆమోదించబడింది"
+  ,"dlRejected": "DL తిరస్కరించబడింది"
+  ,"approveBtn": "ఆమోదించు"
+  ,"reEnableBtn": "తిరిగి సక్రియం చేయండి"
+  ,"rejectBtn": "తిరస్కరించు"
+  ,"disableBtn": "నిలిపివేయు"
+  ,"deleteBtn": "తొలగించు"
+  ,"reasonOptional": "కారణం (ఐచ్ఛికం)"
+  ,"totalDrivers": "మొత్తం డ్రైవర్లు"
+  ,"totalShippers": "మొత్తం షిప్పర్లు"
+  ,"pendingReview": "పరిశీలన పెండింగ్"
+  ,"activeUsers": "క్రియాశీల వినియోగదారులు"
+  ,"pendingApprovals": "పెండింగ్ ఆమోదాలు"
+  ,"recentActivity": "ఇటీవలి కార్యకలాపాలు"
+  ,"driverManagementCount": "డ్రైవర్ నిర్వహణ ({{count}})"
+  ,"pendingLicenseApprovalsCount": "పెండింగ్ లైసెన్స్ ఆమోదాలు ({{count}})"
+  ,"driversRequireApproval": "ఈ డ్రైవర్లకు ఆమోదం/తిరస్కారం అవసరం."
+  ,"shipperManagementCount": "షిప్పర్ నిర్వహణ ({{count}})"
+  ,"auditLogCount": "ఆడిట్ లాగ్ ({{count}} నమోదులు)"
+  ,"noAuditEntries": "ఇంకా ఆడిట్ నమోదులు లేవు."
+  ,"noDriversFound": "డ్రైవర్లు కనుగొనబడలేదు."
+  ,"noShippersFound": "షిప్పర్లు కనుగొనబడలేదు."
+  ,"adminSettingsDesc": "అడ్మిన్ సెట్టింగ్‌లు డేటాబేస్ మరియు ఎన్విరాన్‌మెంట్ వేరియబుల్స్‌లో నిర్వహించబడతాయి."
+  ,"adminAccessCodeLabel": "అడ్మిన్ యాక్సెస్ కోడ్"
+  ,"adminAccessCodeEnvDesc": ".env లో VITE_ADMIN_SECRET ద్వారా సెట్ చేయండి"
+  ,"databaseLabel": "డేటాబేస్"
+  ,"databaseDesc": "Supabase డ్యాష్‌బోర్డ్ ద్వారా నిర్వహించబడుతుంది"
+  ,"notePrefix": "గమనిక:"
+  ,"noActivityYet": "ఇంకా కార్యకలాపాలు లేవు."
+  ,"companyLabel": "కంపెనీ:"
+  ,"dlLabel": "DL:"
+  ,"postNewLoad": "కొత్త లోడ్ పోస్ట్ చేయండి"
+  ,"trackLoad": "లోడ్ ట్రాక్ చేయండి"
+  ,"deliveryHistory": "డెలివరీ చరిత్ర"
+  ,"yourProfile": "మీ ప్రొఫైల్"
+  ,"nActiveLoads": "{{count}} క్రియాశీల లోడ్లు"
+  ,"clickMapToSet": "{{mode}} పాయింట్ సెట్ చేయడానికి మ్యాప్‌పై క్లిక్ చేయండి"
+  ,"loadDetails": "లోడ్ వివరాలు"
+  ,"pickupLocation": "పికప్ స్థానం"
+  ,"searchCityOrMap": "నగరం వెతకండి లేదా మ్యాప్ వాడండి..."
+  ,"dropLocation": "డ్రాప్ స్థానం"
+  ,"setPickupLabel": "పికప్ సెట్ చేయండి"
+  ,"setDropLabel": "డ్రాప్ సెట్ చేయండి"
+  ,"posting": "పోస్ట్ అవుతోంది..."
+  ,"postLoadBtn": "లోడ్ పోస్ట్ చేయండి"
+  ,"noActiveLoadsCTA": "క్రియాశీల లోడ్లు లేవు. ఒకటి పోస్ట్ చేయండి!"
+  ,"pickup": "పికప్"
+  ,"drop": "డ్రాప్"
+  ,"driverLabel": "డ్రైవర్"
+  ,"phoneLabel": "ఫోన్"
+  ,"truckLabel": "ట్రక్"
+  ,"cancel": "రద్దు చేయండి"
+  ,"markAsDelivered": "డెలివర్ అయినట్లు గుర్తించండి ✓"
+  ,"delivered": "డెలివర్ చేయబడింది"
+  ,"assignedLoads": "కేటాయించిన లోడ్లు"
+  ,"noAssignedLoads": "ఇంకా కేటాయించిన లోడ్లు లేవు"
+  ,"totalShipped": "మొత్తం పంపించినది"
+  ,"nLoads": "{{count}} లోడ్లు"
+  ,"totalSpend": "మొత్తం ఖర్చు"
+  ,"rateDriver": "డ్రైవర్‌ను రేట్ చేయండి"
+  ,"yourRating": "మీ రేటింగ్"
+  ,"leaveComment": "వ్యాఖ్య వదలండి (ఐచ్ఛికం)"
+  ,"submitting": "సమర్పిస్తోంది..."
+  ,"submitRating": "రేటింగ్ సమర్పించండి"
+  ,"noCompletedDeliveriesYet": "ఇంకా పూర్తైన డెలివరీలు లేవు"
+  ,"tabDashboard": "డ్యాష్‌బోర్డ్"
+  ,"tabNearbyLoads": "దగ్గరి లోడ్లు"
+  ,"tabRecommendedLoads": "సిఫార్సు చేయబడిన లోడ్లు"
+  ,"tabActiveLoad": "క్రియాశీల లోడ్"
+  ,"tabTripsHistory": "యాత్రల చరిత్ర"
+  ,"tabMapView": "మ్యాప్ వ్యూ"
+  ,"tabAnalytics": "విశ్లేషణలు"
+  ,"tabHelp": "సహాయం"
+  ,"noCompletedTrips": "ఇంకా పూర్తైన యాత్రలు లేవు."
+  ,"helpAndSupport": "సహాయం మరియు మద్దతు"
+  ,"helpSubtitle": "రూట్ సమస్యలు, లోడ్ సమన్వయం మరియు క్రియాశీల యాత్ర అత్యవసరాలకు సహాయం."
+  ,"logisticsSupport24": "24/7 లాజిస్టిక్స్ సపోర్ట్"
+  ,"logisticsSupportPhone": "1800-000-0000"
+  ,"contactDispatchSupport": "బ్రేక్‌డౌన్ స్పందన, రూట్ ఎస్కలేషన్ మరియు డిస్పాచ్ సమన్వయం కోసం సపోర్ట్ సంప్రదించండి."
+  ,"setFallbackLocation": "ఫాల్‌బ్యాక్ స్థానం సెట్ చేయండి"
+  ,"returnTripOpportunities": "తిరుగు ప్రయాణ అవకాశాలు"
+  ,"returnTripEmptyMsg": "ఒక డెలివరీ పూర్తి చేయండి, AI మీ డ్రాప్ స్థానం దగ్గర తిరుగు అవకాశాలు చూపిస్తుంది."
+  ,"aiLogisticsDashboard": "AI లాజిస్టిక్స్ ఇంటెలిజెన్స్ డ్యాష్‌బోర్డ్"
+  ,"aiLogisticsSubtitle": "లోడ్ సామర్థ్య స్కోరింగ్, రూట్ భద్రతా విశ్లేషణ, మ్యాప్ ఇంటెలిజెన్స్ మరియు తిరుగు ప్రయాణ ఆప్టిమైజేషన్."
+  ,"noRatingSubmitted": "రేటింగ్ సమర్పించబడలేదు"
+  ,"ratingLabel": "రేటింగ్:"
+  ,"profilePageTitle": "మీ ప్రొఫైల్"
+  ,"phoneNumberLabel": "ఫోన్ నంబర్"
+  ,"newPasswordLabel": "కొత్త పాస్‌వర్డ్ (ప్రస్తుతది ఉంచాలంటే ఖాళీగా వదలండి)"
+  ,"truckAndLicense": "ట్రక్ & లైసెన్స్"
+  ,"truckNumber": "ట్రక్ నంబర్"
+  ,"licenseNumberLabel": "లైసెన్స్ నంబర్"
+  ,"yearsOfExperience": "అనుభవ సంవత్సరాలు"
+  ,"preferredRoutes": "ఇష్టమైన మార్గాలు"
+  ,"companyBusinessName": "కంపెనీ / వ్యాపార పేరు"
+  ,"gstNumber": "GST నంబర్"
+  ,"primaryCargoType": "ప్రాథమిక కార్గో రకం"
+  ,"businessAddressLabel": "వ్యాపార చిరునామా"
+  ,"saving": "సేవ్ అవుతోంది..."
+  ,"saveChanges": "మార్పులు సేవ్ చేయండి"
+  ,"activeLoadCard": "క్రియాశీల లోడ్"
+  ,"totalDeliveries": "మొత్తం డెలివరీలు"
+  ,"driverRating": "డ్రైవర్ రేటింగ్"
+  ,"loadEfficiencyScore": "లోడ్ సామర్థ్య స్కోర్"
+  ,"routeSafetyScore": "రూట్ భద్రతా స్కోర్"
+  ,"noActiveLoad": "క్రియాశీల లోడ్ లేదు"
+  ,"noActiveLoadDesc": "డెలివరీ నియంత్రణలు మరియు లైవ్ రూట్ ట్రాకింగ్ సక్రియం చేయడానికి దగ్గరి లోడ్ అంగీకరించండి."
+  ,"activeLoadPanel": "క్రియాశీల లోడ్ ప్యానెల్"
+  ,"activeLoadPanelDesc": "ప్రస్తుత జీవిత చక్రాన్ని విరగగొట్టకుండా పికప్, డెలివరీ మరియు పూర్తిని నియంత్రించండి."
+  ,"cargoDetails": "కార్గో వివరాలు"
+  ,"generalFreight": "సాధారణ సరుకు"
+  ,"weightPending": "బరువు పెండింగ్"
+  ,"estimatedPayment": "అంచనా చెల్లింపు"
+  ,"customerInformation": "కస్టమర్ సమాచారం"
+  ,"phoneNotAvailable": "ఫోన్ అందుబాటులో లేదు"
+  ,"deliveryStatus": "డెలివరీ స్థితి"
+  ,"startPickup": "పికప్ ప్రారంభించండి"
+  ,"startDelivery": "డెలివరీ ప్రారంభించండి"
+  ,"markDelivered": "డెలివర్ అయినట్లు గుర్తించండి"
+  ,"aiRankedFreight": "రూట్ సామర్థ్యం మరియు భద్రత ఆధారంగా AI-ర్యాంక్ చేయబడిన దగ్గరి సరుకు."
+    ,"nearbyLoadsEmpty": "50 కి.మీ లోపల సమీప లోడ్లు ఏవీ కనబడలేదు."
+  ,"nAvailable": "{{count}} అందుబాటులో"
+  ,"cargoWeight": "కార్గో బరువు"
+  ,"efficiencyScore": "సామర్థ్య స్కోర్"
+  ,"safetyScore": "భద్రతా స్కోర్"
+  ,"shipperLabel": "షిప్పర్"
+  ,"phoneUnavailable": "ఫోన్ అందుబాటులో లేదు"
+  ,"locationUnavailable": "స్థానం అందుబాటులో లేదు"
+  ,"viewDetails": "వివరాలు చూడండి"
+  ,"acceptLoad": "లోడ్ అంగీకరించండి"
+  ,"busy": "బిజీగా ఉన్నారు"
+  ,"recommendedLoadsSubtitle": "AI సిఫార్సులు అత్యల్ప దూరం, రూట్ భద్రత, ట్రక్ అనుకూలత మరియు సరుకు డిమాండ్‌కు ప్రాధాన్యత ఇస్తాయి."
+  ,"aiIntelligence": "AI ఇంటెలిజెన్స్"
+  ,"recommendationsWillAppear": "లైవ్ లొకేషన్ అందుబాటులో వచ్చాక సిఫార్సులు కనిపిస్తాయి."
+  ,"notifications": "నోటిఫికేషన్లు"
+  ,"notificationsSubtitle": "లోడ్ హెచ్చరికలు, డెలివరీ అప్‌డేట్లు మరియు తిరుగు ప్రయాణ ప్రాంప్ట్లు"
+  ,"markAllRead": "అన్నీ చదివినట్లు గుర్తించు"
+  ,"noNotificationsYet": "ఇంకా నోటిఫికేషన్లు లేవు."
+}

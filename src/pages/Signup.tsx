@@ -3,6 +3,8 @@ import { supabase } from "../lib/supabase";
 import { Spinner } from "../components/Spinner";
 import { DarkToggle } from "../components/DarkToggle";
 import { useTheme } from "../hooks/useTheme";
+import { useTranslation } from "react-i18next";
+import { LanguageSelector } from "../components/LanguageSelector";
 
 type Role = "driver" | "shipper" | "admin";
 
@@ -11,6 +13,7 @@ interface Props {
 }
 
 export function Signup({ onGoLogin }: Props) {
+  const { t } = useTranslation();
   const [step, setStep] = useState<1 | 2>(1);
   const [role, setRole] = useState<Role | null>(null);
   const [fullName, setFullName] = useState("");
@@ -22,18 +25,32 @@ export function Signup({ onGoLogin }: Props) {
   const [error, setError] = useState("");
   const { dark, toggle } = useTheme();
 
+  function validatePhone(value: string) {
+    const digits = value.replace(/\D/g, "");
+    // strip leading country code 91 only when 12 digits and starts with 91
+    const normalized =
+      digits.length === 12 && digits.startsWith("91")
+        ? digits.slice(2)
+        : digits;
+    return normalized.length === 10;
+  }
+
   function handleStep1(e: React.FormEvent) {
     e.preventDefault();
     if (!role) {
-      setError("Please select a role.");
+      setError(t("signupSelectRole"));
       return;
     }
     if (!fullName.trim()) {
-      setError("Please enter your full name.");
+      setError(t("enterFullName"));
       return;
     }
     if (!phone.trim()) {
-      setError("Please enter your phone number.");
+      setError(t("enterPhoneNumber"));
+      return;
+    }
+    if (!validatePhone(phone)) {
+      setError(t("invalidPhone"));
       return;
     }
     setError("");
@@ -43,14 +60,14 @@ export function Signup({ onGoLogin }: Props) {
   async function handleSignup(e: React.FormEvent) {
     e.preventDefault();
     if (password.length < 6) {
-      setError("Password must be at least 6 characters.");
+      setError(t("passwordMinChars"));
       return;
     }
 
     if (role === "admin") {
       const adminSecret = import.meta.env.VITE_ADMIN_SECRET || "";
       if (!adminCode || adminCode !== adminSecret) {
-        setError("Invalid admin access code.");
+        setError(t("invalidAdminCode"));
         return;
       }
     }
@@ -70,9 +87,7 @@ export function Signup({ onGoLogin }: Props) {
         .maybeSingle();
 
       if (existingUser) {
-        setError(
-          "This phone number is already registered. Please sign in instead.",
-        );
+        setError(t("phoneAlreadyRegistered"));
         setLoading(false);
         return;
       }
@@ -90,7 +105,7 @@ export function Signup({ onGoLogin }: Props) {
 
       if (insertError) {
         console.error("Insert error:", insertError);
-        setError("Failed to create account. Please try again.");
+        setError(t("failedToCreateAccount"));
         setLoading(false);
         return;
       }
@@ -113,7 +128,7 @@ export function Signup({ onGoLogin }: Props) {
       console.log("Account created successfully");
     } catch (err) {
       console.error("Unexpected signup error:", err);
-      setError("Something went wrong. Please try again.");
+      setError(t("somethingWentWrong"));
     } finally {
       setLoading(false);
     }
@@ -166,6 +181,9 @@ export function Signup({ onGoLogin }: Props) {
 
       {/* Right form */}
       <div className="flex-1 flex flex-col items-center justify-center p-6 overflow-y-auto">
+        <div className="absolute top-6 left-6">
+          <LanguageSelector compact />
+        </div>
         <div className="absolute top-6 right-6">
           <DarkToggle dark={dark} toggle={toggle} />
         </div>
@@ -175,7 +193,7 @@ export function Signup({ onGoLogin }: Props) {
             <div className="inline-flex items-center justify-center w-12 h-12 rounded-2xl bg-brand-500 shadow-lg mb-2">
               <span className="text-xl">🚛</span>
             </div>
-            <h1 className="font-display text-2xl font-bold">Vahan Setu</h1>
+            <h1 className="font-display text-2xl font-bold">{t("appName")}</h1>
           </div>
 
           {/* Step indicator */}
@@ -199,7 +217,7 @@ export function Signup({ onGoLogin }: Props) {
               </React.Fragment>
             ))}
             <span className="text-sm text-[rgb(var(--muted))] ml-1">
-              Step {step} of 2
+              {t("stepOf", { step, total: 2 })}
             </span>
           </div>
 
@@ -208,35 +226,35 @@ export function Signup({ onGoLogin }: Props) {
             {step === 1 && (
               <>
                 <h2 className="font-display text-2xl font-bold mb-1">
-                  Create account
+                  {t("createAccount")}
                 </h2>
                 <p className="text-sm text-[rgb(var(--muted))] mb-6">
-                  Tell us who you are to get started
+                  {t("tellUsWhoYouAre")}
                 </p>
                 <form onSubmit={handleStep1} className="space-y-5">
                   <div>
                     <label className="block text-sm font-medium mb-3">
-                      I am a... <span className="text-red-400">*</span>
+                      {t("iAm")} <span className="text-red-400">*</span>
                     </label>
                     <div className="grid grid-cols-2 gap-3">
                       {[
                         {
                           id: "driver" as Role,
                           icon: "🚛",
-                          title: "Driver",
-                          desc: "Find loads for return trips",
+                          title: t("driver"),
+                          desc: t("driverSignupDesc"),
                         },
                         {
                           id: "shipper" as Role,
                           icon: "📦",
-                          title: "Shipper",
-                          desc: "Post loads, track delivery",
+                          title: t("shipper"),
+                          desc: t("shipperSignupDesc"),
                         },
                         {
                           id: "admin" as Role,
                           icon: "🛠️",
-                          title: "Admin",
-                          desc: "Manage users and ratings",
+                          title: t("admin"),
+                          desc: t("adminSignupDesc"),
                         },
                       ].map((r) => (
                         <button
@@ -264,7 +282,7 @@ export function Signup({ onGoLogin }: Props) {
 
                   <div>
                     <label className="block text-sm font-medium mb-2">
-                      Full Name <span className="text-red-400">*</span>
+                      {t("fullName")} <span className="text-red-400">*</span>
                     </label>
                     <input
                       type="text"
@@ -277,15 +295,29 @@ export function Signup({ onGoLogin }: Props) {
 
                   <div>
                     <label className="block text-sm font-medium mb-2">
-                      Phone Number <span className="text-red-400">*</span>
+                      {t("phoneNumber")} <span className="text-red-400">*</span>
                     </label>
                     <input
                       type="tel"
                       value={phone}
-                      onChange={(e) => setPhone(e.target.value)}
-                      placeholder="+91 98765 43210"
+                      onChange={(e) => {
+                        setPhone(e.target.value);
+                        setError("");
+                      }}
+                      placeholder={t("phonePlaceholder")}
                       className="input-field"
+                      maxLength={15}
                     />
+                    {phone && !validatePhone(phone) && (
+                      <p className="text-xs text-red-500 mt-1">
+                        ⚠️ {t("enterExact10Digits")}
+                      </p>
+                    )}
+                    {phone && validatePhone(phone) && (
+                      <p className="text-xs text-emerald-500 mt-1">
+                        ✓ {t("validPhoneNumber")}
+                      </p>
+                    )}
                   </div>
 
                   {error && (
@@ -295,7 +327,7 @@ export function Signup({ onGoLogin }: Props) {
                   )}
 
                   <button type="submit" className="btn-primary w-full">
-                    Continue →
+                    {t("continue")} →
                   </button>
                 </form>
               </>
@@ -314,16 +346,16 @@ export function Signup({ onGoLogin }: Props) {
                   </span>
                   <h2 className="font-display text-2xl font-bold">
                     {role === "driver"
-                      ? "Driver Account"
+                      ? t("driverAccount")
                       : role === "shipper"
-                        ? "Shipper Account"
-                        : "Admin Account"}
+                        ? t("shipperAccount")
+                        : t("adminAccount")}
                   </h2>
                 </div>
                 <p className="text-sm text-[rgb(var(--muted))] mb-6">
                   {role === "admin"
-                    ? "Admin accounts are used to manage users and ratings"
-                    : "Set your password"}
+                    ? t("adminAccountsPurpose")
+                    : t("setYourPassword")}
                 </p>
 
                 {/* Summary of step 1 */}
@@ -340,21 +372,21 @@ export function Signup({ onGoLogin }: Props) {
                     }}
                     className="text-xs text-brand-500 font-medium hover:text-brand-600"
                   >
-                    Edit
+                    {t("edit")}
                   </button>
                 </div>
 
                 <form onSubmit={handleSignup} className="space-y-4">
                   <div>
                     <label className="block text-sm font-medium mb-2">
-                      Password <span className="text-red-400">*</span>
+                      {t("password")} <span className="text-red-400">*</span>
                     </label>
                     <div className="relative">
                       <input
                         type={showPass ? "text" : "password"}
                         value={password}
                         onChange={(e) => setPassword(e.target.value)}
-                        placeholder="Minimum 6 characters"
+                        placeholder={t("minimum6Chars")}
                         className="input-field pr-12"
                         disabled={loading}
                         autoComplete="new-password"
@@ -369,12 +401,12 @@ export function Signup({ onGoLogin }: Props) {
                     </div>
                     {password && password.length < 6 && (
                       <p className="text-xs text-amber-500 mt-1">
-                        ⚠️ At least 6 characters required
+                        ⚠️ {t("atLeast6Chars")}
                       </p>
                     )}
                     {password && password.length >= 6 && (
                       <p className="text-xs text-emerald-500 mt-1">
-                        ✓ Password looks good
+                        ✓ {t("passwordLooksGood")}
                       </p>
                     )}
                   </div>
@@ -382,20 +414,19 @@ export function Signup({ onGoLogin }: Props) {
                   {role === "admin" && (
                     <div>
                       <label className="block text-sm font-medium mb-2">
-                        Admin access code{" "}
+                        {t("adminAccessCode")}{" "}
                         <span className="text-red-400">*</span>
                       </label>
                       <input
                         type="text"
                         value={adminCode}
                         onChange={(e) => setAdminCode(e.target.value)}
-                        placeholder="Enter secret code"
+                        placeholder={t("enterSecretCode")}
                         className="input-field"
                         disabled={loading}
                       />
                       <p className="text-xs text-[rgb(var(--muted))] mt-1">
-                        This code is set in the app environment and is required
-                        to create an admin account.
+                        {t("adminCodeCreateHint")}
                       </p>
                     </div>
                   )}
@@ -411,7 +442,7 @@ export function Signup({ onGoLogin }: Props) {
                             onClick={onGoLogin}
                             className="block mt-1 text-brand-500 font-semibold hover:underline"
                           >
-                            Go to Sign In →
+                            {t("goToSignIn")} →
                           </button>
                         )}
                       </div>
@@ -428,7 +459,7 @@ export function Signup({ onGoLogin }: Props) {
                       className="btn-secondary flex-1"
                       disabled={loading}
                     >
-                      ← Back
+                      ← {t("back")}
                     </button>
                     <button
                       type="submit"
@@ -436,7 +467,7 @@ export function Signup({ onGoLogin }: Props) {
                       disabled={loading || password.length < 6}
                     >
                       {loading ? <Spinner size="sm" /> : null}
-                      {loading ? "Creating..." : "Create Account"}
+                      {loading ? t("creating") : t("createAccount")}
                     </button>
                   </div>
                 </form>
@@ -445,13 +476,13 @@ export function Signup({ onGoLogin }: Props) {
 
             <div className="mt-6 pt-6 border-t border-zinc-100 dark:border-zinc-800 text-center">
               <p className="text-sm text-[rgb(var(--muted))]">
-                Already have an account?
+                {t("alreadyHaveAccount")}
               </p>
               <button
                 onClick={onGoLogin}
                 className="mt-1 text-brand-500 hover:text-brand-600 font-semibold text-sm transition-colors"
               >
-                Sign In →
+                {t("signIn")} →
               </button>
             </div>
           </div>

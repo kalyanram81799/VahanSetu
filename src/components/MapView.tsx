@@ -34,7 +34,28 @@ interface Props {
   onMapClick?: (lat: number, lng: number) => void;
   pickupPoint?: [number, number] | null;
   dropPoint?: [number, number] | null;
+  highlightedLoadIds?: string[];
+  showTrafficHotspots?: boolean;
+  showAccidentZones?: boolean;
+  showDemandHeatmap?: boolean;
+  workHeatZones?: Array<{
+    zone: string;
+    trips: number;
+    center: [number, number];
+  }>;
 }
+
+const TRAFFIC_HOTSPOTS: Array<{ center: [number, number]; radius: number }> = [
+  { center: [17.385, 78.4867], radius: 18000 },
+  { center: [16.5062, 80.648], radius: 14000 },
+  { center: [12.9716, 77.5946], radius: 22000 },
+];
+
+const ACCIDENT_ZONES: Array<{ center: [number, number]; radius: number }> = [
+  { center: [17.2473, 80.1514], radius: 12000 },
+  { center: [15.3647, 75.1337], radius: 15000 },
+  { center: [19.076, 72.8777], radius: 17000 },
+];
 
 export function MapView({
   loads,
@@ -45,6 +66,11 @@ export function MapView({
   onMapClick,
   pickupPoint,
   dropPoint,
+  highlightedLoadIds = [],
+  showTrafficHotspots = false,
+  showAccidentZones = false,
+  showDemandHeatmap = false,
+  workHeatZones = [],
 }: Props) {
   const mapRef = useRef<L.Map | null>(null);
   const containerRef = useRef<HTMLDivElement>(null);
@@ -80,16 +106,92 @@ export function MapView({
     markersRef.current.forEach((m) => map.removeLayer(m));
     markersRef.current = [];
 
+    const demandBuckets = new Map<
+      string,
+      { center: [number, number]; count: number }
+    >();
+    loads.forEach((load) => {
+      const key = `${load.pickup_lat.toFixed(1)}:${load.pickup_lng.toFixed(1)}`;
+      const current = demandBuckets.get(key);
+      if (current) {
+        current.count += 1;
+      } else {
+        demandBuckets.set(key, {
+          center: [load.pickup_lat, load.pickup_lng],
+          count: 1,
+        });
+      }
+    });
+
+    if (showTrafficHotspots) {
+      TRAFFIC_HOTSPOTS.forEach((spot) => {
+        const circle = L.circle(spot.center, {
+          radius: spot.radius,
+          color: "#f97316",
+          fillColor: "#fb923c",
+          fillOpacity: 0.22,
+          weight: 2,
+        }).bindTooltip("Traffic hotspot");
+        circle.addTo(map);
+        markersRef.current.push(circle);
+      });
+    }
+
+    if (showAccidentZones) {
+      ACCIDENT_ZONES.forEach((spot) => {
+        const circle = L.circle(spot.center, {
+          radius: spot.radius,
+          color: "#dc2626",
+          fillColor: "#ef4444",
+          fillOpacity: 0.18,
+          dashArray: "6,6",
+          weight: 2,
+        }).bindTooltip("Accident-prone zone");
+        circle.addTo(map);
+        markersRef.current.push(circle);
+      });
+    }
+
+    if (showDemandHeatmap) {
+      Array.from(demandBuckets.values()).forEach((bucket) => {
+        const circle = L.circle(bucket.center, {
+          radius: 9000 + bucket.count * 3500,
+          color: "#14b8a6",
+          fillColor: "#2dd4bf",
+          fillOpacity: Math.min(0.12 + bucket.count * 0.05, 0.35),
+          weight: 1,
+        }).bindTooltip(`Freight demand zone (${bucket.count})`);
+        circle.addTo(map);
+        markersRef.current.push(circle);
+      });
+    }
+
+    workHeatZones.forEach((zone) => {
+      const circle = L.circle(zone.center, {
+        radius: 4500 + zone.trips * 1800,
+        color: "#6366f1",
+        fillColor: "#818cf8",
+        fillOpacity: Math.min(0.12 + zone.trips * 0.03, 0.32),
+        weight: 1,
+      }).bindTooltip(`Work zone: ${zone.zone} (${zone.trips} trips)`);
+      circle.addTo(map);
+      markersRef.current.push(circle);
+    });
+
     // Load markers
     loads.forEach((load) => {
+      const isHighlighted = highlightedLoadIds.includes(load.id);
       const pickupMarker = L.marker([load.pickup_lat, load.pickup_lng], {
-        icon: makeIcon("#14b8a6", "📦"),
+        icon: makeIcon(
+          isHighlighted ? "#0f766e" : "#14b8a6",
+          isHighlighted ? "🔥" : "📦",
+        ),
       })
         .addTo(map)
         .bindPopup(
           `<div style="font-family:DM Sans,sans-serif;min-width:180px">
-          <strong style="font-size:15px">Load Available</strong><br/>
-          <br/><button onclick="window.__selectLoad('${load.id}')" style="margin-top:8px;background:#14b8a6;color:white;border:none;padding:6px 14px;border-radius:8px;cursor:pointer;font-size:12px">View Details</button>
+          <strong style="font-size:15px">${load.cargo_type || "Freight Load"}</strong><br/>
+          <span style="font-size:12px;color:#64748b">Tap marker for details</span>
         </div>`,
         )
         .on("click", () => onSelectLoad(load));
@@ -121,8 +223,13 @@ export function MapView({
     if (driverPosition) {
       const dm = L.marker(driverPosition, {
         icon: makeIcon("#6366f1", "🚛"),
-      }).addTo(map);
+      })
+        .addTo(map)
+        .bindTooltip("Driver live location", { direction: "top" });
       markersRef.current.push(dm);
+      if (!selectedLoad && !pickupPoint && !dropPoint) {
+        map.setView(driverPosition, Math.max(map.getZoom(), 8));
+      }
     }
 
     // Shipper: pickup/drop selection
@@ -149,7 +256,18 @@ export function MapView({
       markersRef.current.push(line);
       map.fitBounds([pickupPoint, dropPoint], { padding: [40, 40] });
     }
-  }, [loads, selectedLoad, driverPosition, pickupPoint, dropPoint]);
+  }, [
+    loads,
+    selectedLoad,
+    driverPosition,
+    pickupPoint,
+    dropPoint,
+    highlightedLoadIds,
+    showTrafficHotspots,
+    showAccidentZones,
+    showDemandHeatmap,
+    workHeatZones,
+  ]);
 
   return (
     <div

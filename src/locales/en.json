@@ -1,0 +1,297 @@
+{
+  "appName": "Vahan Setu",
+  "returnTripOptimizer": "Return Trip Optimizer",
+  "language": "Language",
+  "english": "English",
+  "hindi": "हिंदी",
+  "telugu": "తెలుగు",
+  "signIn": "Sign In",
+  "signingIn": "Signing in...",
+  "signUp": "Sign Up",
+  "createAccount": "Create Account",
+  "creating": "Creating...",
+  "login": "Login",
+  "signup": "Sign Up",
+  "welcomeBack": "Welcome back",
+  "dontHaveAccount": "Don't have an account?",
+  "alreadyHaveAccount": "Already have an account?",
+  "fullName": "Full Name",
+  "phoneNumber": "Phone Number",
+  "password": "Password",
+  "adminAccessCode": "Admin access code",
+  "driver": "Driver",
+  "shipper": "Shipper",
+  "admin": "Admin",
+  "continue": "Continue",
+  "back": "Back",
+  "logout": "Logout",
+  "signOut": "Sign Out",
+  "driverDashboard": "Driver Dashboard",
+  "shipperDashboard": "Shipper Dashboard",
+  "adminDashboard": "Admin Dashboard",
+  "roleSetup": "Profile Setup",
+  "submitForApproval": "Submit for Approval",
+  "licensePending": "Your license is pending approval.",
+  "licenseRejected": "Your license was rejected.",
+  "licenseApproved": "Your license is approved.",
+  "pendingApproval": "Pending Approval",
+  "accountRejected": "Account Rejected",
+  "accountDisabled": "Account Disabled",
+  "awaitingAdminApproval": "Awaiting Admin Approval",
+  "loading": "Loading...",
+  "loadingProfile": "Loading your profile...",
+  "loadingApp": "Loading Vahan Setu...",
+  "backToSignIn": "Back to Sign In",
+  "backToHome": "Back to Home",
+  "home": "Home",
+  "driverControl": "Driver Control",
+  "shipperWorkspace": "Shipper Workspace",
+  "adminConsole": "Admin Console",
+  "support247": "24/7 Logistics Support",
+  "voiceAssistant": "Voice assistant",
+  "openSidebar": "Open sidebar",
+  "closeSidebar": "Close sidebar",
+  "goBack": "Go back",
+  "aiDriverAssistant": "AI Driver Assistant",
+  "aiActive": "AI Active",
+  "aiSuggestionsHint": "Live route and freight intelligence suggestions.",
+  "aiWaiting": "Suggestions will appear as soon as location and load data are available.",
+  "invalidPhone": "Phone number must be exactly 10 digits.",
+  "somethingWentWrong": "Something went wrong. Please try again.",
+  "failedToLoadUsers": "Failed to load users:",
+  "failedToUpdateUser": "Failed to update user:",
+  "failedToDelete": "Failed to delete:",
+  "refresh": "Refresh",
+  "overview": "Overview",
+  "drivers": "Drivers",
+  "shippers": "Shippers",
+  "auditLog": "Audit Log",
+  "settings": "Settings",
+  "postLoad": "Post Load",
+  "activeLoads": "Active Loads",
+  "track": "Track",
+  "history": "History",
+  "profile": "Profile"
+  ,"loginSelectRole": "Please select your role."
+  ,"invalidAdminCode": "Invalid admin access code."
+  ,"wrongPhoneOrPassword": "Wrong phone number or password. Please check and try again."
+  ,"accountPendingApprovalMessage": "Your account is pending admin approval. You will be notified once approved."
+  ,"reason": "Reason:"
+  ,"accountRejectedMessage": "Your account has been rejected by the admin."
+  ,"contactSupport": "Please contact support."
+  ,"accountDisabledMessage": "Your account has been temporarily disabled."
+  ,"resubmitLicenseDetails": "Please resubmit your license details."
+  ,"licenseRejectedMessage": "Your license verification was rejected."
+  ,"licensePendingDashboardBlocked": "Your license is pending admin approval. You cannot access the dashboard yet."
+  ,"signInToAccount": "Sign in to your account"
+  ,"iAm": "I am a..."
+  ,"phonePlaceholder": "98765 43210 (10 digits)"
+  ,"enterExact10Digits": "Enter exactly 10 digits (no country code)"
+  ,"validPhoneNumber": "Valid phone number"
+  ,"enterSecretCode": "Enter secret code"
+  ,"adminCodeHint": "This code is set in the app environment and is required to sign in as admin."
+  ,"signupSelectRole": "Please select a role."
+  ,"enterFullName": "Please enter your full name."
+  ,"enterPhoneNumber": "Please enter your phone number."
+  ,"passwordMinChars": "Password must be at least 6 characters."
+  ,"phoneAlreadyRegistered": "This phone number is already registered. Please sign in instead."
+  ,"failedToCreateAccount": "Failed to create account. Please try again."
+  ,"stepOf": "Step {{step}} of {{total}}"
+  ,"tellUsWhoYouAre": "Tell us who you are to get started"
+  ,"driverSignupDesc": "Find loads for return trips"
+  ,"shipperSignupDesc": "Post loads, track delivery"
+  ,"adminSignupDesc": "Manage users and ratings"
+  ,"driverAccount": "Driver Account"
+  ,"shipperAccount": "Shipper Account"
+  ,"adminAccount": "Admin Account"
+  ,"adminAccountsPurpose": "Admin accounts are used to manage users and ratings"
+  ,"setYourPassword": "Set your password"
+  ,"edit": "Edit"
+  ,"minimum6Chars": "Minimum 6 characters"
+  ,"atLeast6Chars": "At least 6 characters required"
+  ,"passwordLooksGood": "Password looks good"
+  ,"adminCodeCreateHint": "This code is set in the app environment and is required to create an admin account."
+  ,"goToSignIn": "Go to Sign In"
+  ,"locationSyncEvery10Seconds": "Location sync every 10 seconds"
+  ,"liveLocationUnavailable": "Live location unavailable"
+  ,"licenseRejectedDetails": "Your driving license was rejected. Please update and resubmit your details for review."
+  ,"adminNote": "Admin note"
+  ,"profileUnderReview": "Your profile is under review. You will be able to log in once an admin approves your account."
+  ,"accountNotApproved": "Your account was not approved."
+  ,"accountTemporarilyDisabled": "Your account has been temporarily disabled."
+  ,"adminAccountReady": "Admin Account Ready"
+  ,"adminAccountReadyDesc": "Your admin account is ready. Continue to the dashboard."
+  ,"goToDashboard": "Go to Dashboard"
+  ,"selectTruckType": "Please select truck type."
+  ,"selectTruckCapacity": "Please select truck capacity."
+  ,"enterTruckRegistration": "Please enter truck registration number."
+  ,"enterDrivingLicense": "Please enter your driving licence number."
+  ,"invalidLicenseFormat": "Invalid format. Use: XX-00-YYYYYY  e.g. MH-12-123456"
+  ,"selectExperienceYears": "Please select years of experience."
+  ,"locationAlreadyAdded": "Location already added."
+  ,"enterCompanyName": "Please enter your company name."
+  ,"selectPrimaryCargoType": "Please select a primary cargo type."
+  ,"enterBusinessAddress": "Please enter your business address."
+  ,"truckDetails": "Truck Details"
+  ,"drivingLicense": "Driving Licence"
+  ,"preferredLocations": "Preferred Locations"
+  ,"driverProfileSetup": "Driver Profile Setup"
+  ,"driverProfileSetupDesc": "Complete all steps to get verified and start accepting loads"
+  ,"tellUsAboutVehicle": "Tell us about your vehicle"
+  ,"truckType": "Truck Type"
+  ,"selectType": "Select type"
+  ,"capacityTonnes": "Capacity (Tonnes)"
+  ,"selectCapacity": "Select capacity"
+  ,"nextDrivingLicense": "Next: Driving Licence"
+  ,"shipperProfileSetup": "Shipper Profile Setup"
+  ,"shipperProfileSetupDesc": "Complete your business profile to start posting loads"
+  ,"businessDetails": "Business Details"
+  ,"cargoAndAddress": "Cargo & Address"
+  ,"adminDashboardTitle": "Admin Dashboard"
+  ,"adminDashboardSubtitle": "Manage drivers, shippers & approvals"
+  ,"nPendingCount": "{{count}} pending"
+  ,"searchUsersPlaceholder": "Search users..."
+  ,"statusActive": "Active"
+  ,"statusPending": "Pending"
+  ,"statusRejected": "Rejected"
+  ,"statusDisabled": "Disabled"
+  ,"dlPending": "DL Pending"
+  ,"dlApproved": "DL Approved"
+  ,"dlRejected": "DL Rejected"
+  ,"approveBtn": "Approve"
+  ,"reEnableBtn": "Re-enable"
+  ,"rejectBtn": "Reject"
+  ,"disableBtn": "Disable"
+  ,"deleteBtn": "Delete"
+  ,"reasonOptional": "Reason (optional)"
+  ,"totalDrivers": "Total Drivers"
+  ,"totalShippers": "Total Shippers"
+  ,"pendingReview": "Pending Review"
+  ,"activeUsers": "Active Users"
+  ,"pendingApprovals": "Pending Approvals"
+  ,"recentActivity": "Recent Activity"
+  ,"driverManagementCount": "Driver Management ({{count}})"
+  ,"pendingLicenseApprovalsCount": "Pending License Approvals ({{count}})"
+  ,"driversRequireApproval": "These drivers require approval/rejection action."
+  ,"shipperManagementCount": "Shipper Management ({{count}})"
+  ,"auditLogCount": "Audit Log ({{count}} entries)"
+  ,"noAuditEntries": "No audit entries yet."
+  ,"noDriversFound": "No drivers found."
+  ,"noShippersFound": "No shippers found."
+  ,"adminSettingsDesc": "Admin settings are managed in the database and environment variables."
+  ,"adminAccessCodeLabel": "Admin Access Code"
+  ,"adminAccessCodeEnvDesc": "Set via VITE_ADMIN_SECRET in .env"
+  ,"databaseLabel": "Database"
+  ,"databaseDesc": "Managed via Supabase dashboard"
+  ,"notePrefix": "Note:"
+  ,"noActivityYet": "No activity yet."
+  ,"companyLabel": "Company:"
+  ,"dlLabel": "DL:"
+  ,"postNewLoad": "Post a New Load"
+  ,"trackLoad": "Track Load"
+  ,"deliveryHistory": "Delivery History"
+  ,"yourProfile": "Your Profile"
+  ,"nActiveLoads": "{{count}} active loads"
+  ,"clickMapToSet": "Click on map to set {{mode}} point"
+  ,"loadDetails": "Load Details"
+  ,"pickupLocation": "Pickup Location"
+  ,"searchCityOrMap": "Search city or use map..."
+  ,"dropLocation": "Drop Location"
+  ,"setPickupLabel": "Set Pickup"
+  ,"setDropLabel": "Set Drop"
+  ,"posting": "Posting..."
+  ,"postLoadBtn": "Post Load"
+  ,"noActiveLoadsCTA": "No active loads. Post one!"
+  ,"pickup": "Pickup"
+  ,"drop": "Drop"
+  ,"driverLabel": "Driver"
+  ,"phoneLabel": "Phone"
+  ,"truckLabel": "Truck"
+  ,"cancel": "Cancel"
+  ,"markAsDelivered": "Mark as Delivered ✓"
+  ,"delivered": "Delivered"
+  ,"assignedLoads": "Assigned loads"
+  ,"noAssignedLoads": "No assigned loads yet"
+  ,"totalShipped": "Total Shipped"
+  ,"nLoads": "{{count}} loads"
+  ,"totalSpend": "Total Spend"
+  ,"rateDriver": "Rate driver"
+  ,"yourRating": "Your Rating"
+  ,"leaveComment": "Leave a comment (optional)"
+  ,"submitting": "Submitting..."
+  ,"submitRating": "Submit Rating"
+  ,"noCompletedDeliveriesYet": "No completed deliveries yet"
+  ,"tabDashboard": "Dashboard"
+  ,"tabNearbyLoads": "Nearby Loads"
+  ,"tabRecommendedLoads": "Recommended Loads"
+  ,"tabActiveLoad": "Active Load"
+  ,"tabTripsHistory": "Trips History"
+  ,"tabMapView": "Map View"
+  ,"tabAnalytics": "Analytics"
+  ,"tabHelp": "Help"
+  ,"noCompletedTrips": "No completed trips yet."
+  ,"helpAndSupport": "Help and Support"
+  ,"helpSubtitle": "Assistance for route issues, load coordination, and active trip emergencies."
+  ,"logisticsSupport24": "24/7 Logistics Support"
+  ,"logisticsSupportPhone": "1800-000-0000"
+  ,"contactDispatchSupport": "Contact support for breakdown response, route escalation, and dispatch coordination."
+  ,"setFallbackLocation": "Set fallback location"
+  ,"returnTripOpportunities": "Return Trip Opportunities"
+  ,"returnTripEmptyMsg": "Complete a delivery and AI will surface return opportunities near your drop location."
+  ,"aiLogisticsDashboard": "AI Logistics Intelligence Dashboard"
+  ,"aiLogisticsSubtitle": "Load efficiency scoring, route safety analysis, map intelligence, and return trip optimization."
+  ,"noRatingSubmitted": "No rating submitted"
+  ,"ratingLabel": "Rating:"
+  ,"profilePageTitle": "Your Profile"
+  ,"phoneNumberLabel": "Phone Number"
+  ,"newPasswordLabel": "New Password (leave blank to keep current)"
+  ,"truckAndLicense": "Truck & License"
+  ,"truckNumber": "Truck Number"
+  ,"licenseNumberLabel": "License Number"
+  ,"yearsOfExperience": "Years of Experience"
+  ,"preferredRoutes": "Preferred Routes"
+  ,"companyBusinessName": "Company / Business Name"
+  ,"gstNumber": "GST Number"
+  ,"primaryCargoType": "Primary Cargo Type"
+  ,"businessAddressLabel": "Business Address"
+  ,"saving": "Saving..."
+  ,"saveChanges": "Save Changes"
+  ,"activeLoadCard": "Active Load"
+  ,"totalDeliveries": "Total Deliveries"
+  ,"driverRating": "Driver Rating"
+  ,"loadEfficiencyScore": "Load Efficiency Score"
+  ,"routeSafetyScore": "Route Safety Score"
+  ,"noActiveLoad": "No active load"
+  ,"noActiveLoadDesc": "Accept a nearby load to activate delivery controls and live route tracking."
+  ,"activeLoadPanel": "Active Load Panel"
+  ,"activeLoadPanelDesc": "Control pickup, delivery, and completion without breaking the current lifecycle."
+  ,"cargoDetails": "Cargo Details"
+  ,"generalFreight": "General freight"
+  ,"weightPending": "Weight pending"
+  ,"estimatedPayment": "Estimated Payment"
+  ,"customerInformation": "Customer Information"
+  ,"phoneNotAvailable": "Phone not available"
+  ,"deliveryStatus": "Delivery Status"
+  ,"startPickup": "Start Pickup"
+  ,"startDelivery": "Start Delivery"
+  ,"markDelivered": "Mark Delivered"
+  ,"aiRankedFreight": "AI-ranked nearby freight based on route efficiency and safety."
+  ,"nearbyLoadsEmpty": "No nearby loads found within 50 km."
+  ,"nAvailable": "{{count}} available"
+  ,"cargoWeight": "Cargo Weight"
+  ,"efficiencyScore": "Efficiency Score"
+  ,"safetyScore": "Safety Score"
+  ,"shipperLabel": "Shipper"
+  ,"phoneUnavailable": "Phone unavailable"
+  ,"locationUnavailable": "Location unavailable"
+  ,"viewDetails": "View Details"
+  ,"acceptLoad": "Accept Load"
+  ,"busy": "Busy"
+  ,"recommendedLoadsSubtitle": "AI recommendations prioritize shortest distance, route safety, truck compatibility, and freight demand."
+  ,"aiIntelligence": "AI Intelligence"
+  ,"recommendationsWillAppear": "Recommendations will appear after live location is available."
+  ,"notifications": "Notifications"
+  ,"notificationsSubtitle": "Load alerts, delivery updates, and return-trip prompts"
+  ,"markAllRead": "Mark all read"
+  ,"noNotificationsYet": "No notifications yet."
+}

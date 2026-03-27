@@ -11,13 +11,27 @@ export const supabase = createClient(supabaseUrl, supabaseAnonKey)
 
 export type UserRole = 'driver' | 'shipper' | 'admin'
 
+export type ApprovalStatus = 'active' | 'pending_review' | 'disabled' | 'rejected'
+export type LicenseStatus = 'pending' | 'approved' | 'rejected'
+
 export interface UserProfile {
   id: string
   role: UserRole
   full_name: string
   phone: string
-  password?: string // Added for direct database storage
+  password?: string
   created_at: string
+  // Approval / status
+  approval_status?: ApprovalStatus
+  license_status?: LicenseStatus
+  license_submitted?: boolean
+  license_submitted_at?: string
+  preferred_language?: 'en' | 'hi' | 'te'
+  admin_message?: string
+  // Location tracking
+  current_lat?: number
+  current_lng?: number
+  last_location_update?: string
   // Driver specific
   truck_type?: string
   truck_capacity?: string
@@ -25,11 +39,23 @@ export interface UserProfile {
   license_number?: string
   truck_number?: string
   preferred_routes?: string
+  preferred_locations?: string // JSON array of location strings
   // Shipper specific
   company_name?: string
   gst_number?: string
   cargo_types?: string
   business_address?: string
+}
+
+export interface AuditLog {
+  id: string
+  admin_id: string
+  admin_name: string
+  action: string
+  target_user_id: string
+  target_user_name: string
+  details: string
+  created_at: string
 }
 
 export interface Load {
@@ -44,6 +70,11 @@ export interface Load {
   drop_city?: string
   status: 'available' | 'assigned' | 'in_transit' | 'delivered'
   price: number
+  cargo_type?: string
+  cargo_weight?: number | string
+  required_vehicle_type?: string
+  customer_name?: string
+  customer_phone?: string
   created_at: string
 }
 
@@ -55,4 +86,30 @@ export interface Rating {
   rating: number
   comment?: string
   created_at: string
+}
+
+export type RecruitmentStatus = 'pending' | 'accepted' | 'rejected'
+
+export interface DriverRecruitment {
+  id: string
+  shipper_id: string
+  driver_id: string
+  load_id: string
+  status: RecruitmentStatus
+  created_at: string
+}
+
+export interface DriverCandidate {
+  id: string
+  full_name: string
+  phone: string
+  truck_type?: string
+  truck_capacity?: string
+  preferred_locations?: string
+  license_number?: string
+  current_lat?: number
+  current_lng?: number
+  approval_status?: ApprovalStatus
+  availability_status: 'online' | 'offline'
+  rating: number
 }

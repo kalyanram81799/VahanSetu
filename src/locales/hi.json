@@ -1,0 +1,297 @@
+{
+  "appName": "वाहन सेतु",
+  "returnTripOptimizer": "रिटर्न ट्रिप ऑप्टिमाइज़र",
+  "language": "भाषा",
+  "english": "English",
+  "hindi": "हिंदी",
+  "telugu": "తెలుగు",
+  "signIn": "साइन इन",
+  "signingIn": "साइन इन हो रहा है...",
+  "signUp": "साइन अप",
+  "createAccount": "अकाउंट बनाएँ",
+  "creating": "बनाया जा रहा है...",
+  "login": "लॉगिन",
+  "signup": "साइन अप",
+  "welcomeBack": "वापसी पर स्वागत है",
+  "dontHaveAccount": "क्या आपका अकाउंट नहीं है?",
+  "alreadyHaveAccount": "क्या आपके पास पहले से अकाउंट है?",
+  "fullName": "पूरा नाम",
+  "phoneNumber": "फ़ोन नंबर",
+  "password": "पासवर्ड",
+  "adminAccessCode": "एडमिन एक्सेस कोड",
+  "driver": "ड्राइवर",
+  "shipper": "शिपर",
+  "admin": "एडमिन",
+  "continue": "जारी रखें",
+  "back": "वापस",
+  "logout": "लॉगआउट",
+  "signOut": "साइन आउट",
+  "driverDashboard": "ड्राइवर डैशबोर्ड",
+  "shipperDashboard": "शिपर डैशबोर्ड",
+  "adminDashboard": "एडमिन डैशबोर्ड",
+  "roleSetup": "प्रोफाइल सेटअप",
+  "submitForApproval": "अनुमोदन के लिए सबमिट करें",
+  "licensePending": "आपका लाइसेंस अनुमोदन के लिए लंबित है।",
+  "licenseRejected": "आपका लाइसेंस अस्वीकृत किया गया।",
+  "licenseApproved": "आपका लाइसेंस अनुमोदित है।",
+  "pendingApproval": "अनुमोदन लंबित",
+  "accountRejected": "अकाउंट अस्वीकृत",
+  "accountDisabled": "अकाउंट निष्क्रिय",
+  "awaitingAdminApproval": "एडमिन अनुमोदन की प्रतीक्षा",
+  "loading": "लोड हो रहा है...",
+  "loadingProfile": "आपकी प्रोफाइल लोड हो रही है...",
+  "loadingApp": "वाहन सेतु लोड हो रहा है...",
+  "backToSignIn": "साइन इन पर वापस जाएँ",
+  "backToHome": "होम पर वापस जाएँ",
+  "home": "होम",
+  "driverControl": "ड्राइवर कंट्रोल",
+  "shipperWorkspace": "शिपर कार्यक्षेत्र",
+  "adminConsole": "एडमिन कंसोल",
+  "support247": "24/7 लॉजिस्टिक्स सहायता",
+  "voiceAssistant": "वॉइस असिस्टेंट",
+  "openSidebar": "साइडबार खोलें",
+  "closeSidebar": "साइडबार बंद करें",
+  "goBack": "वापस जाएँ",
+  "aiDriverAssistant": "एआई ड्राइवर असिस्टेंट",
+  "aiActive": "एआई सक्रिय",
+  "aiSuggestionsHint": "लाइव रूट और फ्रेट इंटेलिजेंस सुझाव।",
+  "aiWaiting": "लोकेशन और लोड डेटा उपलब्ध होते ही सुझाव दिखेंगे।",
+  "invalidPhone": "फ़ोन नंबर ठीक 10 अंकों का होना चाहिए।",
+  "somethingWentWrong": "कुछ गलत हुआ। कृपया फिर से प्रयास करें।",
+  "failedToLoadUsers": "यूज़र्स लोड नहीं हो सके:",
+  "failedToUpdateUser": "यूज़र अपडेट नहीं हो सका:",
+  "failedToDelete": "डिलीट नहीं हो सका:",
+  "refresh": "रिफ्रेश",
+  "overview": "ओवरव्यू",
+  "drivers": "ड्राइवर",
+  "shippers": "शिपर्स",
+  "auditLog": "ऑडिट लॉग",
+  "settings": "सेटिंग्स",
+  "postLoad": "लोड पोस्ट करें",
+  "activeLoads": "सक्रिय लोड",
+  "track": "ट्रैक",
+  "history": "इतिहास",
+  "profile": "प्रोफाइल"
+  ,"loginSelectRole": "कृपया अपनी भूमिका चुनें।"
+  ,"invalidAdminCode": "अमान्य एडमिन एक्सेस कोड।"
+  ,"wrongPhoneOrPassword": "गलत फ़ोन नंबर या पासवर्ड। कृपया जाँचकर फिर प्रयास करें।"
+  ,"accountPendingApprovalMessage": "आपका अकाउंट एडमिन अनुमोदन के लिए लंबित है। अनुमोदन के बाद आपको सूचित किया जाएगा।"
+  ,"reason": "कारण:"
+  ,"accountRejectedMessage": "आपका अकाउंट एडमिन द्वारा अस्वीकृत किया गया है।"
+  ,"contactSupport": "कृपया सहायता से संपर्क करें।"
+  ,"accountDisabledMessage": "आपका अकाउंट अस्थायी रूप से निष्क्रिय कर दिया गया है।"
+  ,"resubmitLicenseDetails": "कृपया अपने लाइसेंस विवरण दोबारा सबमिट करें।"
+  ,"licenseRejectedMessage": "आपका लाइसेंस सत्यापन अस्वीकृत कर दिया गया।"
+  ,"licensePendingDashboardBlocked": "आपका लाइसेंस एडमिन अनुमोदन के लिए लंबित है। अभी आप डैशबोर्ड एक्सेस नहीं कर सकते।"
+  ,"signInToAccount": "अपने अकाउंट में साइन इन करें"
+  ,"iAm": "मैं हूँ..."
+  ,"phonePlaceholder": "98765 43210 (10 अंक)"
+  ,"enterExact10Digits": "ठीक 10 अंक दर्ज करें (कंट्री कोड के बिना)"
+  ,"validPhoneNumber": "मान्य फ़ोन नंबर"
+  ,"enterSecretCode": "गुप्त कोड दर्ज करें"
+  ,"adminCodeHint": "यह कोड ऐप environment में सेट होता है और एडमिन के रूप में साइन इन के लिए आवश्यक है।"
+  ,"signupSelectRole": "कृपया एक भूमिका चुनें।"
+  ,"enterFullName": "कृपया अपना पूरा नाम दर्ज करें।"
+  ,"enterPhoneNumber": "कृपया अपना फ़ोन नंबर दर्ज करें।"
+  ,"passwordMinChars": "पासवर्ड कम से कम 6 अक्षरों का होना चाहिए।"
+  ,"phoneAlreadyRegistered": "यह फ़ोन नंबर पहले से पंजीकृत है। कृपया साइन इन करें।"
+  ,"failedToCreateAccount": "अकाउंट बनाने में विफल। कृपया फिर प्रयास करें।"
+  ,"stepOf": "स्टेप {{step}} / {{total}}"
+  ,"tellUsWhoYouAre": "शुरू करने के लिए बताइए आप कौन हैं"
+  ,"driverSignupDesc": "रिटर्न ट्रिप के लिए लोड ढूँढें"
+  ,"shipperSignupDesc": "लोड पोस्ट करें, डिलीवरी ट्रैक करें"
+  ,"adminSignupDesc": "यूज़र्स और रेटिंग्स मैनेज करें"
+  ,"driverAccount": "ड्राइवर अकाउंट"
+  ,"shipperAccount": "शिपर अकाउंट"
+  ,"adminAccount": "एडमिन अकाउंट"
+  ,"adminAccountsPurpose": "एडमिन अकाउंट यूज़र्स और रेटिंग्स को मैनेज करने के लिए उपयोग होते हैं"
+  ,"setYourPassword": "अपना पासवर्ड सेट करें"
+  ,"edit": "संपादित करें"
+  ,"minimum6Chars": "कम से कम 6 अक्षर"
+  ,"atLeast6Chars": "कम से कम 6 अक्षर आवश्यक हैं"
+  ,"passwordLooksGood": "पासवर्ड सही है"
+  ,"adminCodeCreateHint": "यह कोड ऐप environment में सेट होता है और एडमिन अकाउंट बनाने के लिए आवश्यक है।"
+  ,"goToSignIn": "साइन इन पर जाएँ"
+  ,"locationSyncEvery10Seconds": "लोकेशन हर 10 सेकंड में सिंक होती है"
+  ,"liveLocationUnavailable": "लाइव लोकेशन उपलब्ध नहीं है"
+  ,"licenseRejectedDetails": "आपका ड्राइविंग लाइसेंस अस्वीकृत किया गया। कृपया अपनी जानकारी अपडेट करें और समीक्षा के लिए फिर से सबमिट करें।"
+  ,"adminNote": "एडमिन नोट"
+  ,"profileUnderReview": "आपकी प्रोफाइल समीक्षा में है। एडमिन अनुमोदन के बाद आप लॉगिन कर सकेंगे।"
+  ,"accountNotApproved": "आपका अकाउंट अनुमोदित नहीं हुआ।"
+  ,"accountTemporarilyDisabled": "आपका अकाउंट अस्थायी रूप से निष्क्रिय है।"
+  ,"adminAccountReady": "एडमिन अकाउंट तैयार है"
+  ,"adminAccountReadyDesc": "आपका एडमिन अकाउंट तैयार है। डैशबोर्ड पर जारी रखें।"
+  ,"goToDashboard": "डैशबोर्ड पर जाएँ"
+  ,"selectTruckType": "कृपया ट्रक प्रकार चुनें।"
+  ,"selectTruckCapacity": "कृपया ट्रक क्षमता चुनें।"
+  ,"enterTruckRegistration": "कृपया ट्रक रजिस्ट्रेशन नंबर दर्ज करें।"
+  ,"enterDrivingLicense": "कृपया अपना ड्राइविंग लाइसेंस नंबर दर्ज करें।"
+  ,"invalidLicenseFormat": "अमान्य प्रारूप। उपयोग करें: XX-00-YYYYYY  उदाहरण: MH-12-123456"
+  ,"selectExperienceYears": "कृपया ड्राइविंग अनुभव के वर्ष चुनें।"
+  ,"locationAlreadyAdded": "लोकेशन पहले से जोड़ी जा चुकी है।"
+  ,"enterCompanyName": "कृपया अपनी कंपनी का नाम दर्ज करें।"
+  ,"selectPrimaryCargoType": "कृपया प्राथमिक कार्गो प्रकार चुनें।"
+  ,"enterBusinessAddress": "कृपया अपना व्यवसाय पता दर्ज करें।"
+  ,"truckDetails": "ट्रक विवरण"
+  ,"drivingLicense": "ड्राइविंग लाइसेंस"
+  ,"preferredLocations": "पसंदीदा लोकेशन"
+  ,"driverProfileSetup": "ड्राइवर प्रोफाइल सेटअप"
+  ,"driverProfileSetupDesc": "सत्यापन के लिए सभी चरण पूरे करें और लोड स्वीकार करना शुरू करें"
+  ,"tellUsAboutVehicle": "हमें अपने वाहन के बारे में बताएं"
+  ,"truckType": "ट्रक प्रकार"
+  ,"selectType": "प्रकार चुनें"
+  ,"capacityTonnes": "क्षमता (टन)"
+  ,"selectCapacity": "क्षमता चुनें"
+  ,"nextDrivingLicense": "अगला: ड्राइविंग लाइसेंस"
+  ,"shipperProfileSetup": "शिपर प्रोफाइल सेटअप"
+  ,"shipperProfileSetupDesc": "लोड पोस्ट करना शुरू करने के लिए अपना व्यावसायिक प्रोफाइल पूरा करें"
+  ,"businessDetails": "व्यवसाय विवरण"
+  ,"cargoAndAddress": "कार्गो और पता"
+  ,"adminDashboardTitle": "एडमिन डैशबोर्ड"
+  ,"adminDashboardSubtitle": "ड्राइवर, शिपर और अनुमोदन प्रबंधित करें"
+  ,"nPendingCount": "{{count}} लंबित"
+  ,"searchUsersPlaceholder": "उपयोगकर्ता खोजें..."
+  ,"statusActive": "सक्रिय"
+  ,"statusPending": "लंबित"
+  ,"statusRejected": "अस्वीकृत"
+  ,"statusDisabled": "अक्षम"
+  ,"dlPending": "DL लंबित"
+  ,"dlApproved": "DL अनुमोदित"
+  ,"dlRejected": "DL अस्वीकृत"
+  ,"approveBtn": "अनुमोदित करें"
+  ,"reEnableBtn": "पुन: सक्षम करें"
+  ,"rejectBtn": "अस्वीकार करें"
+  ,"disableBtn": "अक्षम करें"
+  ,"deleteBtn": "हटाएं"
+  ,"reasonOptional": "कारण (वैकल्पिक)"
+  ,"totalDrivers": "कुल ड्राइवर"
+  ,"totalShippers": "कुल शिपर"
+  ,"pendingReview": "समीक्षा लंबित"
+  ,"activeUsers": "सक्रिय उपयोगकर्ता"
+  ,"pendingApprovals": "लंबित अनुमोदन"
+  ,"recentActivity": "हाल की गतिविधि"
+  ,"driverManagementCount": "ड्राइवर प्रबंधन ({{count}})"
+  ,"pendingLicenseApprovalsCount": "लंबित लाइसेंस अनुमोदन ({{count}})"
+  ,"driversRequireApproval": "इन ड्राइवरों को अनुमोदन/अस्वीकृति की आवश्यकता है।"
+  ,"shipperManagementCount": "शिपर प्रबंधन ({{count}})"
+  ,"auditLogCount": "ऑडिट लॉग ({{count}} प्रविष्टियां)"
+  ,"noAuditEntries": "अभी तक कोई ऑडिट प्रविष्टि नहीं।"
+  ,"noDriversFound": "कोई ड्राइवर नहीं मिला।"
+  ,"noShippersFound": "कोई शिपर नहीं मिला।"
+  ,"adminSettingsDesc": "एडमिन सेटिंग्स डेटाबेस और एन्वायरनमेंट वेरिएबल में प्रबंधित की जाती हैं।"
+  ,"adminAccessCodeLabel": "एडमिन एक्सेस कोड"
+  ,"adminAccessCodeEnvDesc": ".env में VITE_ADMIN_SECRET के माध्यम से सेट करें"
+  ,"databaseLabel": "डेटाबेस"
+  ,"databaseDesc": "Supabase डैशबोर्ड के माध्यम से प्रबंधित"
+  ,"notePrefix": "नोट:"
+  ,"noActivityYet": "अभी तक कोई गतिविधि नहीं।"
+  ,"companyLabel": "कंपनी:"
+  ,"dlLabel": "DL:"
+  ,"postNewLoad": "नया लोड पोस्ट करें"
+  ,"trackLoad": "लोड ट्रैक करें"
+  ,"deliveryHistory": "डिलीवरी इतिहास"
+  ,"yourProfile": "आपकी प्रोफ़ाइल"
+  ,"nActiveLoads": "{{count}} सक्रिय लोड"
+  ,"clickMapToSet": "{{mode}} बिंदु सेट करने के लिए मानचित्र पर क्लिक करें"
+  ,"loadDetails": "लोड विवरण"
+  ,"pickupLocation": "पिकअप स्थान"
+  ,"searchCityOrMap": "शहर खोजें या नक्शे का उपयोग करें..."
+  ,"dropLocation": "ड्रॉप स्थान"
+  ,"setPickupLabel": "पिकअप सेट करें"
+  ,"setDropLabel": "ड्रॉप सेट करें"
+  ,"posting": "पोस्ट हो रहा है..."
+  ,"postLoadBtn": "लोड पोस्ट करें"
+  ,"noActiveLoadsCTA": "कोई सक्रिय लोड नहीं। एक पोस्ट करें!"
+  ,"pickup": "पिकअप"
+  ,"drop": "ड्रॉप"
+  ,"driverLabel": "ड्राइवर"
+  ,"phoneLabel": "फ़ोन"
+  ,"truckLabel": "ट्रक"
+  ,"cancel": "रद्द करें"
+  ,"markAsDelivered": "डिलीवर हुआ ✓"
+  ,"delivered": "डिलीवर किया"
+  ,"assignedLoads": "सौंपे गए लोड"
+  ,"noAssignedLoads": "अभी तक कोई सौंपा लोड नहीं"
+  ,"totalShipped": "कुल भेजा गया"
+  ,"nLoads": "{{count}} लोड"
+  ,"totalSpend": "कुल व्यय"
+  ,"rateDriver": "ड्राइवर को रेट करें"
+  ,"yourRating": "आपकी रेटिंग"
+  ,"leaveComment": "टिप्पणी छोड़ें (वैकल्पिक)"
+  ,"submitting": "सबमिट हो रहा है..."
+  ,"submitRating": "रेटिंग सबमिट करें"
+  ,"noCompletedDeliveriesYet": "अभी तक कोई डिलीवरी पूरी नहीं"
+  ,"tabDashboard": "डैशबोर्ड"
+  ,"tabNearbyLoads": "नजदीकी लोड"
+  ,"tabRecommendedLoads": "अनुशंसित लोड"
+  ,"tabActiveLoad": "सक्रिय लोड"
+  ,"tabTripsHistory": "यात्रा इतिहास"
+  ,"tabMapView": "मैप व्यू"
+  ,"tabAnalytics": "विश्लेषण"
+  ,"tabHelp": "सहायता"
+  ,"noCompletedTrips": "अभी तक कोई पूर्ण यात्रा नहीं।"
+  ,"helpAndSupport": "सहायता और समर्थन"
+  ,"helpSubtitle": "रूट समस्याओं, लोड समन्वय और सक्रिय यात्रा आपातकाल के लिए सहायता।"
+  ,"logisticsSupport24": "24/7 लॉजिस्टिक्स सहायता"
+  ,"logisticsSupportPhone": "1800-000-0000"
+  ,"contactDispatchSupport": "ब्रेकडाउन, रूट एस्केलेशन और डिस्पैच समन्वय के लिए सहायता से संपर्क करें।"
+  ,"setFallbackLocation": "फ़ॉलबैक स्थान सेट करें"
+  ,"returnTripOpportunities": "वापसी यात्रा के अवसर"
+  ,"returnTripEmptyMsg": "एक डिलीवरी पूरी करें और AI आपके ड्रॉप स्थान के पास वापसी के अवसर दिखाएगा।"
+  ,"aiLogisticsDashboard": "AI लॉजिस्टिक्स इंटेलिजेंस डैशबोर्ड"
+  ,"aiLogisticsSubtitle": "लोड दक्षता स्कोरिंग, रूट सुरक्षा विश्लेषण, मानचित्र इंटेलिजेंस और वापसी यात्रा अनुकूलन।"
+  ,"noRatingSubmitted": "कोई रेटिंग सबमिट नहीं"
+  ,"ratingLabel": "रेटिंग:"
+  ,"profilePageTitle": "आपकी प्रोफ़ाइल"
+  ,"phoneNumberLabel": "फ़ोन नंबर"
+  ,"newPasswordLabel": "नया पासवर्ड (खाली छोड़ें तो वर्तमान रहेगा)"
+  ,"truckAndLicense": "ट्रक और लाइसेंस"
+  ,"truckNumber": "ट्रक नंबर"
+  ,"licenseNumberLabel": "लाइसेंस नंबर"
+  ,"yearsOfExperience": "अनुभव के वर्ष"
+  ,"preferredRoutes": "पसंदीदा मार्ग"
+  ,"companyBusinessName": "कंपनी / व्यापार का नाम"
+  ,"gstNumber": "GST नंबर"
+  ,"primaryCargoType": "प्राथमिक कार्गो प्रकार"
+  ,"businessAddressLabel": "व्यापार का पता"
+  ,"saving": "सहेजा जा रहा है..."
+  ,"saveChanges": "परिवर्तन सहेजें"
+  ,"activeLoadCard": "सक्रिय लोड"
+  ,"totalDeliveries": "कुल डिलीवरी"
+  ,"driverRating": "ड्राइवर रेटिंग"
+  ,"loadEfficiencyScore": "लोड दक्षता स्कोर"
+  ,"routeSafetyScore": "रूट सुरक्षा स्कोर"
+  ,"noActiveLoad": "कोई सक्रिय लोड नहीं"
+  ,"noActiveLoadDesc": "डिलीवरी नियंत्रण और लाइव रूट ट्रैकिंग सक्रिय करने के लिए नजदीकी लोड स्वीकार करें।"
+  ,"activeLoadPanel": "सक्रिय लोड पैनल"
+  ,"activeLoadPanelDesc": "वर्तमान जीवनचक्र को बाधित किए बिना पिकअप, डिलीवरी और पूर्णता को नियंत्रित करें।"
+  ,"cargoDetails": "कार्गो विवरण"
+  ,"generalFreight": "सामान्य माल"
+  ,"weightPending": "वजन लंबित"
+  ,"estimatedPayment": "अनुमानित भुगतान"
+  ,"customerInformation": "ग्राहक जानकारी"
+  ,"phoneNotAvailable": "फ़ोन उपलब्ध नहीं"
+  ,"deliveryStatus": "डिलीवरी स्थिति"
+  ,"startPickup": "पिकअप शुरू करें"
+  ,"startDelivery": "डिलीवरी शुरू करें"
+  ,"markDelivered": "डिलीवर किया चिह्नित करें"
+  ,"aiRankedFreight": "AI-रैंक किया गया नजदीकी माल रूट दक्षता और सुरक्षा के आधार पर।"
+   ,"nearbyLoadsEmpty": "50 किमी के भीतर कोई नज़दीकी लोड नहीं मिला।"
+  ,"nAvailable": "{{count}} उपलब्ध"
+  ,"cargoWeight": "कार्गो वजन"
+  ,"efficiencyScore": "दक्षता स्कोर"
+  ,"safetyScore": "सुरक्षा स्कोर"
+  ,"shipperLabel": "शिपर"
+  ,"phoneUnavailable": "फ़ोन अनुपलब्ध"
+  ,"locationUnavailable": "स्थान अनुपलब्ध"
+  ,"viewDetails": "विवरण देखें"
+  ,"acceptLoad": "लोड स्वीकार करें"
+  ,"busy": "व्यस्त"
+  ,"recommendedLoadsSubtitle": "AI अनुशंसाएं सबसे कम दूरी, रूट सुरक्षा, ट्रक अनुकूलता और माल मांग को प्राथमिकता देती हैं।"
+  ,"aiIntelligence": "AI इंटेलिजेंस"
+  ,"recommendationsWillAppear": "लाइव लोकेशन उपलब्ध होने के बाद अनुशंसाएं दिखेंगी।"
+  ,"notifications": "सूचनाएं"
+  ,"notificationsSubtitle": "लोड अलर्ट, डिलीवरी अपडेट और वापसी यात्रा संकेत"
+  ,"markAllRead": "सभी पढ़ा चिह्नित करें"
+  ,"noNotificationsYet": "अभी तक कोई सूचना नहीं।"
+}

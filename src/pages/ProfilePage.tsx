@@ -3,6 +3,7 @@ import { supabase, UserProfile } from "../lib/supabase";
 import { Spinner } from "../components/Spinner";
 import { ToastContainer } from "../components/ToastContainer";
 import { useToast } from "../hooks/useToast";
+import { useTranslation } from "react-i18next";
 
 interface Props {
   profile: UserProfile;
@@ -13,10 +14,11 @@ export function ProfilePage({ profile, onUpdate }: Props) {
   console.log("ProfilePage rendering, profile=", profile);
   const isDriver = profile.role === "driver";
   const { toasts, toast, removeToast } = useToast();
+  const { t } = useTranslation();
 
   // core fields
   if (!profile) {
-    return <div className="p-6">Loading profile...</div>;
+    return <div className="p-6">{t("loadingProfile")}</div>;
   }
 
   const [fullName, setFullName] = useState(profile.full_name || "");
@@ -125,10 +127,14 @@ export function ProfilePage({ profile, onUpdate }: Props) {
   return (
     <div className="p-6 overflow-y-auto">
       <div className="max-w-2xl mx-auto">
-        <h2 className="font-display text-2xl font-bold mb-4">Your Profile</h2>
+        <h2 className="font-display text-2xl font-bold mb-4">
+          {t("profilePageTitle")}
+        </h2>
         <form onSubmit={handleSubmit} className="space-y-6">
           <div>
-            <label className="block text-sm font-medium mb-2">Full Name</label>
+            <label className="block text-sm font-medium mb-2">
+              {t("fullName")}
+            </label>
             <input
               className="input-field"
               value={fullName}
@@ -139,7 +145,7 @@ export function ProfilePage({ profile, onUpdate }: Props) {
 
           <div>
             <label className="block text-sm font-medium mb-2">
-              Phone Number
+              {t("phoneNumberLabel")}
             </label>
             <input
               className="input-field"
@@ -151,7 +157,7 @@ export function ProfilePage({ profile, onUpdate }: Props) {
 
           <div>
             <label className="block text-sm font-medium mb-2">
-              New Password (leave blank to keep current)
+              {t("newPasswordLabel")}
             </label>
             <div className="relative">
               <input
@@ -173,12 +179,12 @@ export function ProfilePage({ profile, onUpdate }: Props) {
           {isDriver ? (
             <>
               <h3 className="font-display font-bold text-lg mt-6">
-                Truck & License
+                {t("truckAndLicense")}
               </h3>
               <div className="grid grid-cols-2 gap-4">
                 <div>
                   <label className="block text-sm font-medium mb-2">
-                    Truck Type
+                    {t("truckType")}
                   </label>
                   <input
                     className="input-field"
@@ -188,7 +194,7 @@ export function ProfilePage({ profile, onUpdate }: Props) {
                 </div>
                 <div>
                   <label className="block text-sm font-medium mb-2">
-                    Capacity (Tonnes)
+                    {t("capacityTonnes")}
                   </label>
                   <input
                     className="input-field"
@@ -198,7 +204,7 @@ export function ProfilePage({ profile, onUpdate }: Props) {
                 </div>
                 <div>
                   <label className="block text-sm font-medium mb-2">
-                    Truck Number
+                    {t("truckNumber")}
                   </label>
                   <input
                     className="input-field font-mono"
@@ -210,7 +216,7 @@ export function ProfilePage({ profile, onUpdate }: Props) {
                 </div>
                 <div>
                   <label className="block text-sm font-medium mb-2">
-                    License Number
+                    {t("licenseNumberLabel")}
                   </label>
                   <input
                     className="input-field font-mono"
@@ -222,7 +228,7 @@ export function ProfilePage({ profile, onUpdate }: Props) {
                 </div>
                 <div>
                   <label className="block text-sm font-medium mb-2">
-                    Years of Experience
+                    {t("yearsOfExperience")}
                   </label>
                   <input
                     className="input-field"
@@ -232,7 +238,7 @@ export function ProfilePage({ profile, onUpdate }: Props) {
                 </div>
                 <div className="col-span-2">
                   <label className="block text-sm font-medium mb-2">
-                    Preferred Routes
+                    {t("preferredRoutes")}
                   </label>
                   <input
                     className="input-field"
@@ -245,12 +251,12 @@ export function ProfilePage({ profile, onUpdate }: Props) {
           ) : (
             <>
               <h3 className="font-display font-bold text-lg mt-6">
-                Business Details
+                {t("businessDetails")}
               </h3>
               <div className="grid grid-cols-2 gap-4">
                 <div className="col-span-2">
                   <label className="block text-sm font-medium mb-2">
-                    Company / Business Name
+                    {t("companyBusinessName")}
                   </label>
                   <input
                     className="input-field"
@@ -260,7 +266,7 @@ export function ProfilePage({ profile, onUpdate }: Props) {
                 </div>
                 <div>
                   <label className="block text-sm font-medium mb-2">
-                    GST Number
+                    {t("gstNumber")}
                   </label>
                   <input
                     className="input-field font-mono"
@@ -270,7 +276,7 @@ export function ProfilePage({ profile, onUpdate }: Props) {
                 </div>
                 <div>
                   <label className="block text-sm font-medium mb-2">
-                    Primary Cargo Type
+                    {t("primaryCargoType")}
                   </label>
                   <input
                     className="input-field"
@@ -280,7 +286,7 @@ export function ProfilePage({ profile, onUpdate }: Props) {
                 </div>
                 <div className="col-span-2">
                   <label className="block text-sm font-medium mb-2">
-                    Business Address
+                    {t("businessAddressLabel")}
                   </label>
                   <textarea
                     className="input-field resize-none"
@@ -305,7 +311,7 @@ export function ProfilePage({ profile, onUpdate }: Props) {
             disabled={loading}
           >
             {loading ? <Spinner size="sm" /> : null}
-            {loading ? "Saving..." : "Save Changes"}
+            {loading ? t("saving") : t("saveChanges")}
           </button>
         </form>
         <ToastContainer toasts={toasts} remove={removeToast} />

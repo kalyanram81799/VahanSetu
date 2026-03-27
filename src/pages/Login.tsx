@@ -3,12 +3,15 @@ import { supabase } from "../lib/supabase";
 import { Spinner } from "../components/Spinner";
 import { DarkToggle } from "../components/DarkToggle";
 import { useTheme } from "../hooks/useTheme";
+import { useTranslation } from "react-i18next";
+import { LanguageSelector } from "../components/LanguageSelector";
 
 interface Props {
   onGoSignup: () => void;
 }
 
 export function Login({ onGoSignup }: Props) {
+  const { t } = useTranslation();
   const [role, setRole] = useState<"driver" | "shipper" | "admin" | "">("");
   const [phone, setPhone] = useState("");
   const [password, setPassword] = useState("");
@@ -18,17 +21,30 @@ export function Login({ onGoSignup }: Props) {
   const [showPass, setShowPass] = useState(false);
   const { dark, toggle } = useTheme();
 
+  function validatePhone(value: string) {
+    const digits = value.replace(/\D/g, "");
+    const normalized =
+      digits.length === 12 && digits.startsWith("91")
+        ? digits.slice(2)
+        : digits;
+    return normalized.length === 10;
+  }
+
   async function handleLogin(e: React.FormEvent) {
     e.preventDefault();
     if (!role) {
-      setError("Please select your role.");
+      setError(t("loginSelectRole"));
       return;
     }
     if (!phone.trim() || !password) return;
+    if (!validatePhone(phone)) {
+      setError(t("invalidPhone"));
+      return;
+    }
     if (role === "admin") {
       const adminSecret = import.meta.env.VITE_ADMIN_SECRET || "";
       if (!adminCode || adminCode !== adminSecret) {
-        setError("Invalid admin access code.");
+        setError(t("invalidAdminCode"));
         return;
       }
     }
@@ -48,13 +64,51 @@ export function Login({ onGoSignup }: Props) {
 
       if (error) {
         console.error("Login query error:", error);
-        setError("Something went wrong. Please try again.");
+        setError(t("somethingWentWrong"));
         setLoading(false);
         return;
       }
 
       if (!userData) {
-        setError("Wrong phone number or password. Please check and try again.");
+        setError(t("wrongPhoneOrPassword"));
+        setLoading(false);
+        return;
+      }
+
+      // Check account approval status
+      const status = userData.approval_status;
+      if (status === "pending_review") {
+        setError(t("accountPendingApprovalMessage"));
+        setLoading(false);
+        return;
+      }
+      if (status === "rejected") {
+        const msg = userData.admin_message
+          ? ` ${t("reason")} ${userData.admin_message}`
+          : "";
+        setError(`${t("accountRejectedMessage")}${msg} ${t("contactSupport")}`);
+        setLoading(false);
+        return;
+      }
+      if (status === "disabled") {
+        const msg = userData.admin_message
+          ? ` ${t("reason")} ${userData.admin_message}`
+          : "";
+        setError(`${t("accountDisabledMessage")}${msg} ${t("contactSupport")}`);
+        setLoading(false);
+        return;
+      }
+
+      // Driver dashboard access is allowed only after license approval
+      if (role === "driver" && userData.license_status !== "approved") {
+        if (userData.license_status === "rejected") {
+          const msg = userData.admin_message
+            ? ` ${t("reason")} ${userData.admin_message}`
+            : ` ${t("resubmitLicenseDetails")}`;
+          setError(`${t("licenseRejectedMessage")}${msg}`);
+        } else {
+          setError(t("licensePendingDashboardBlocked"));
+        }
         setLoading(false);
         return;
       }
@@ -68,7 +122,7 @@ export function Login({ onGoSignup }: Props) {
       console.log("Login successful for user:", userData.id);
       // useAuth will detect the localStorage change and update
     } catch (err) {
-      setError("Something went wrong. Please try again.");
+      setError(t("somethingWentWrong"));
       console.error(err);
     } finally {
       setLoading(false);
@@ -107,6 +161,9 @@ export function Login({ onGoSignup }: Props) {
 
       {/* Right form */}
       <div className="flex-1 flex flex-col items-center justify-center p-6">
+        <div className="absolute top-6 left-6">
+          <LanguageSelector compact />
+        </div>
         <div className="absolute top-6 right-6">
           <DarkToggle dark={dark} toggle={toggle} />
         </div>
@@ -117,27 +174,27 @@ export function Login({ onGoSignup }: Props) {
             <div className="inline-flex items-center justify-center w-14 h-14 rounded-2xl bg-brand-500 shadow-lg mb-3">
               <span className="text-2xl">🚛</span>
             </div>
-            <h1 className="font-display text-3xl font-bold">Vahan Setu</h1>
+            <h1 className="font-display text-3xl font-bold">{t("appName")}</h1>
           </div>
 
           <div className="glass-card">
             <h2 className="font-display text-2xl font-bold mb-1">
-              Welcome back
+              {t("welcomeBack")}
             </h2>
             <p className="text-sm text-[rgb(var(--muted))] mb-6">
-              Sign in to your account
+              {t("signInToAccount")}
             </p>
 
             <form onSubmit={handleLogin} className="space-y-4">
               <div>
                 <label className="block text-sm font-medium mb-2">
-                  I am a...
+                  {t("iAm")}
                 </label>
                 <div className="grid grid-cols-3 gap-3">
                   {[
-                    { id: "driver", label: "Driver", emoji: "🚛" },
-                    { id: "shipper", label: "Shipper", emoji: "📦" },
-                    { id: "admin", label: "Admin", emoji: "🛠️" },
+                    { id: "driver", label: t("driver"), emoji: "🚛" },
+                    { id: "shipper", label: t("shipper"), emoji: "📦" },
+                    { id: "admin", label: t("admin"), emoji: "🛠️" },
                   ].map((item) => (
                     <button
                       key={item.id}
@@ -161,7 +218,7 @@ export function Login({ onGoSignup }: Props) {
 
               <div>
                 <label className="block text-sm font-medium mb-2">
-                  Phone Number
+                  {t("phoneNumber")}
                 </label>
                 <input
                   type="tel"
@@ -170,17 +227,28 @@ export function Login({ onGoSignup }: Props) {
                     setPhone(e.target.value);
                     setError("");
                   }}
-                  placeholder="+91 98765 43210"
+                  placeholder={t("phonePlaceholder")}
                   className="input-field"
                   required
                   disabled={loading}
                   autoComplete="tel"
+                  maxLength={15}
                 />
+                {phone && !validatePhone(phone) && (
+                  <p className="text-xs text-red-500 mt-1">
+                    ⚠️ {t("enterExact10Digits")}
+                  </p>
+                )}
+                {phone && validatePhone(phone) && (
+                  <p className="text-xs text-emerald-500 mt-1">
+                    ✓ {t("validPhoneNumber")}
+                  </p>
+                )}
               </div>
 
               <div>
                 <label className="block text-sm font-medium mb-2">
-                  Password
+                  {t("password")}
                 </label>
                 <div className="relative">
                   <input
@@ -209,7 +277,7 @@ export function Login({ onGoSignup }: Props) {
               {role === "admin" && (
                 <div>
                   <label className="block text-sm font-medium mb-2">
-                    Admin access code
+                    {t("adminAccessCode")}
                   </label>
                   <input
                     type="text"
@@ -218,13 +286,12 @@ export function Login({ onGoSignup }: Props) {
                       setAdminCode(e.target.value);
                       setError("");
                     }}
-                    placeholder="Enter secret code"
+                    placeholder={t("enterSecretCode")}
                     className="input-field"
                     disabled={loading}
                   />
                   <p className="text-xs text-[rgb(var(--muted))] mt-1">
-                    This code is set in the app environment and is required to
-                    sign in as admin.
+                    {t("adminCodeHint")}
                   </p>
                 </div>
               )}
@@ -247,19 +314,19 @@ export function Login({ onGoSignup }: Props) {
                 }
               >
                 {loading ? <Spinner size="sm" /> : null}
-                {loading ? "Signing in..." : "Sign In →"}
+                {loading ? t("signingIn") : `${t("signIn")} →`}
               </button>
             </form>
 
             <div className="mt-6 pt-6 border-t border-zinc-100 dark:border-zinc-800 text-center">
               <p className="text-sm text-[rgb(var(--muted))]">
-                Don't have an account?
+                {t("dontHaveAccount")}
               </p>
               <button
                 onClick={onGoSignup}
                 className="mt-1 text-brand-500 hover:text-brand-600 font-semibold text-sm transition-colors"
               >
-                Create Account →
+                {t("createAccount")} →
               </button>
             </div>
           </div>

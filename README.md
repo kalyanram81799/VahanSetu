@@ -4,7 +4,7 @@ A modern **LogTech platform** designed to enhance efficiency in transportation a
 
 ---
 
-## 🎯 Domain
+##  Domain
 
 **Transportation & Logistics Technology (LogTech)**
 
@@ -12,13 +12,13 @@ This project focuses on applying real-time systems, map-based visualization, and
 
 ---
 
-## 🧠 Project Objective
+##  Project Objective
 
 To demonstrate how modern web technologies, real-time databases, and geospatial tools can be integrated to build scalable solutions for logistics and transportation management.
 
 ---
 
-## 🧱 Project Structure
+##  Project Structure
 
 - `frontend/` - React + Vite application
 - `backend/` - API or ML service layer

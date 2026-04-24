@@ -25,3 +25,5 @@ To demonstrate how modern web technologies, real-time databases, and geospatial 
 - `database/` - Supabase SQL migrations and schema scripts
 
 The current app still runs from the root scripts, but the code is now organized so frontend, backend, and database concerns stay separated.
+
+Author : Kalyan Ram 

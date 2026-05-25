@@ -26,4 +26,4 @@ To demonstrate how modern web technologies, real-time databases, and geospatial 
 
 The current app still runs from the root scripts, but the code is now organized so frontend, backend, and database concerns stay separated.
 
-Author : Kalyan Ram 
+Author : Kalyan Ram Ayinabathina 

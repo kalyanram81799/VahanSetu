@@ -1,6 +1,5 @@
 import React from "react";
 import { useTranslation } from "react-i18next";
-import { supabase } from "../lib/supabase";
 
 interface Props {
   className?: string;
@@ -13,25 +12,6 @@ export function LanguageSelector({ className = "", compact = false }: Props) {
   async function handleLanguageChange(language: string) {
     await i18n.changeLanguage(language);
     localStorage.setItem("app-language", language);
-
-    const rawUser = localStorage.getItem("user");
-    if (!rawUser) return;
-
-    try {
-      const parsedUser = JSON.parse(rawUser);
-      const updatedUser = { ...parsedUser, preferred_language: language };
-      localStorage.setItem("user", JSON.stringify(updatedUser));
-      window.dispatchEvent(new CustomEvent("auth-change"));
-
-      if (parsedUser?.id) {
-        await supabase
-          .from("users")
-          .update({ preferred_language: language })
-          .eq("id", parsedUser.id);
-      }
-    } catch {
-      // keep UI language change even if persistence fails
-    }
   }
 
   return (

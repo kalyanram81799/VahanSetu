@@ -74,54 +74,125 @@ export function ProfilePage({ profile, onUpdate }: Props) {
     setLoading(true);
     setError("");
 
-    const updates: Record<string, any> = {
-      full_name: fullName,
-      phone,
-    };
+    let authEmailChanged = false;
+    let previousAuthEmail: string | null = null;
+    let profileSaved = false;
 
-    if (password) updates.password = password;
+    try {
+      const { data: authData, error: authError } = await supabase.auth.getUser();
+      if (authError || !authData.user) {
+        throw new Error(authError?.message || "No authenticated user found.");
+      }
 
-    if (isDriver) {
-      updates.truck_type = truckType;
-      updates.truck_capacity = truckCapacity;
-      updates.truck_number = truckNumber;
-      updates.license_number = licenseNumber;
-      updates.experience_years = experienceYears;
-      updates.preferred_routes = preferredRoutes;
-    } else {
-      updates.company_name = companyName;
-      updates.gst_number = gstNumber;
-      updates.cargo_types = cargoTypes;
-      updates.business_address = businessAddress;
-    }
+      const normalizePhone = (value: string) => {
+        const digits = value.replace(/\D/g, "");
+        return digits.length === 12 && digits.startsWith("91")
+          ? digits.slice(2)
+          : digits;
+      };
+      const loginPhone = normalizePhone(phone);
+      if (loginPhone.length !== 10) {
+        throw new Error("Enter a valid 10-digit phone number.");
+      }
 
-    const { error: dbError } = await supabase
-      .from("users")
-      .update(updates)
-      .eq("id", profile.id);
-    if (dbError) {
-      setError(dbError.message);
-      toast("Failed to update profile: " + dbError.message, "error");
-      console.error(dbError);
-    } else {
-      // update localStorage copy so useAuth picks it up
-      const stored = localStorage.getItem("user");
-      if (stored) {
-        try {
-          const storedObj = JSON.parse(stored);
-          const merged = { ...storedObj, ...updates };
-          localStorage.setItem("user", JSON.stringify(merged));
-          // dispatch event so other hooks can react
-          window.dispatchEvent(new CustomEvent("auth-change"));
-        } catch (err) {
-          console.error("error parsing stored user during profile update", err);
+      const currentLoginPhone = normalizePhone(profile.phone || "");
+      const requestedAuthEmail = `${loginPhone}@phone-auth.invalid`;
+      if (loginPhone !== currentLoginPhone) {
+        previousAuthEmail = authData.user.email ?? null;
+        if (!previousAuthEmail) {
+          throw new Error("The authenticated account does not have an email.");
+        }
+
+        if (previousAuthEmail !== requestedAuthEmail) {
+          if (previousAuthEmail !== `${currentLoginPhone}@phone-auth.invalid`) {
+            throw new Error(
+              "Your profile phone and authenticated login do not match. Contact support before changing the phone number.",
+            );
+          }
+
+          const { data: updatedAuth, error: updateEmailError } =
+            await supabase.auth.updateUser({ email: requestedAuthEmail });
+          if (updateEmailError) throw updateEmailError;
+
+          if (updatedAuth.user?.email !== requestedAuthEmail) {
+            throw new Error(
+              "Supabase requires email confirmation to change the login phone. The profile phone was not changed. Disable email-change confirmation for this synthetic email setup, then try again.",
+            );
+          }
+          authEmailChanged = true;
         }
       }
-      toast("Profile updated successfully", "success");
-      onUpdate();
-    }
 
-    setLoading(false);
+      const updates: Record<string, string> = {
+        full_name: fullName,
+        phone: loginPhone,
+      };
+
+      if (isDriver) {
+        updates.truck_type = truckType;
+        updates.truck_capacity = truckCapacity;
+        updates.truck_number = truckNumber;
+        updates.license_number = licenseNumber;
+        updates.experience_years = experienceYears;
+        updates.preferred_routes = preferredRoutes;
+      } else {
+        updates.company_name = companyName;
+        updates.gst_number = gstNumber;
+        updates.cargo_types = cargoTypes;
+        updates.business_address = businessAddress;
+      }
+
+      const { data: updatedProfile, error: dbError } = await supabase.rpc(
+        "update_own_user_profile",
+        { p_profile: updates },
+      );
+
+      if (dbError) throw dbError;
+      if (!updatedProfile) {
+        throw new Error("The authenticated profile could not be updated.");
+      }
+      profileSaved = true;
+
+      if (password) {
+        const { error: updateAuthError } = await supabase.auth.updateUser({
+          password,
+        });
+        if (updateAuthError) {
+          throw updateAuthError;
+        }
+      }
+
+      setPhone(loginPhone);
+      setPassword("");
+      toast("Profile updated successfully", "success");
+      await onUpdate();
+    } catch (err) {
+      let message =
+        err instanceof Error ? err.message : "Unable to update profile.";
+      if (authEmailChanged && previousAuthEmail && !profileSaved) {
+        const { data: rollbackAuth, error: rollbackError } =
+          await supabase.auth.updateUser({ email: previousAuthEmail });
+        if (rollbackError || rollbackAuth.user?.email !== previousAuthEmail) {
+          const rollbackMessage =
+            rollbackError?.message ||
+            "The previous login email could not be restored immediately.";
+          message = `${message} The Auth email may now differ from the saved profile phone: ${rollbackMessage}`;
+          console.error("Auth email rollback failed:", rollbackError || message);
+        }
+      }
+      if (profileSaved) {
+        try {
+          await onUpdate();
+        } catch (refreshError) {
+          console.error("Profile refresh failed after update:", refreshError);
+        }
+      }
+      setError(message);
+      toast("Failed to update profile: " + message, "error");
+      console.error("Profile update error:", err);
+    } finally {
+      setLoading(false);
+    }
   }
 
   return (

@@ -20,12 +20,22 @@ export function RoleSelect({ userId, onComplete }: Props) {
     setLoading(true)
     setError('')
     try {
-      const { error } = await supabase.from('users').upsert({
-        id: userId,
-        role,
-        full_name: fullName.trim(),
-        phone: phone.trim(),
-        created_at: new Date().toISOString(),
+      const { data: authData, error: authError } = await supabase.auth.getUser()
+      if (authError || !authData.user || authData.user.id !== userId) {
+        throw new Error('The authenticated account could not be verified.')
+      }
+
+      const digits = phone.replace(/\D/g, '')
+      const normalizedPhone =
+        digits.length === 12 && digits.startsWith('91') ? digits.slice(2) : digits
+      if (!/^\d{10}$/.test(normalizedPhone)) {
+        throw new Error('Enter a valid 10-digit phone number.')
+      }
+
+      const { error } = await supabase.rpc('create_own_user_profile', {
+        p_role: role,
+        p_full_name: fullName.trim(),
+        p_phone: normalizedPhone,
       })
       if (error) {
         setError(error.message)

@@ -1,5 +1,0 @@
-com\returntripoptimizer\ReturnTripOptimizerApplication.class
-com\returntripoptimizer\config\WebConfig.class
-com\returntripoptimizer\service\TableStore.class
-com\returntripoptimizer\service\TableStore$SeedData.class
-com\returntripoptimizer\controller\ApiController.class

@@ -6,13 +6,23 @@ import { useTheme } from "../hooks/useTheme";
 import { useTranslation } from "react-i18next";
 import { LanguageSelector } from "../components/LanguageSelector";
 
-type Role = "driver" | "shipper" | "admin";
+type Role = "driver" | "shipper";
+
+function isSignupRole(value: unknown): value is Role {
+  return value === "driver" || value === "shipper";
+}
 
 interface Props {
   onGoLogin: () => void;
+  onProfileCreated: () => Promise<void>;
+  onRecoveryStateChange: (pending: boolean) => void;
 }
 
-export function Signup({ onGoLogin }: Props) {
+export function Signup({
+  onGoLogin,
+  onProfileCreated,
+  onRecoveryStateChange,
+}: Props) {
   const { t } = useTranslation();
   const [step, setStep] = useState<1 | 2>(1);
   const [role, setRole] = useState<Role | null>(null);
@@ -20,24 +30,24 @@ export function Signup({ onGoLogin }: Props) {
   const [phone, setPhone] = useState("");
   const [password, setPassword] = useState("");
   const [showPass, setShowPass] = useState(false);
-  const [adminCode, setAdminCode] = useState("");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   const { dark, toggle } = useTheme();
 
-  function validatePhone(value: string) {
+  function normalizePhone(value: string) {
     const digits = value.replace(/\D/g, "");
-    // strip leading country code 91 only when 12 digits and starts with 91
-    const normalized =
-      digits.length === 12 && digits.startsWith("91")
-        ? digits.slice(2)
-        : digits;
-    return normalized.length === 10;
+    return digits.length === 12 && digits.startsWith("91")
+      ? digits.slice(2)
+      : digits;
+  }
+
+  function validatePhone(value: string) {
+    return normalizePhone(value).length === 10;
   }
 
   function handleStep1(e: React.FormEvent) {
     e.preventDefault();
-    if (!role) {
+    if (!isSignupRole(role)) {
       setError(t("signupSelectRole"));
       return;
     }
@@ -49,7 +59,7 @@ export function Signup({ onGoLogin }: Props) {
       setError(t("enterPhoneNumber"));
       return;
     }
-    if (!validatePhone(phone)) {
+    if (normalizePhone(phone).length !== 10) {
       setError(t("invalidPhone"));
       return;
     }
@@ -64,73 +74,176 @@ export function Signup({ onGoLogin }: Props) {
       return;
     }
 
-    if (role === "admin") {
-      const adminSecret = import.meta.env.VITE_ADMIN_SECRET || "";
-      if (!adminCode || adminCode !== adminSecret) {
-        setError(t("invalidAdminCode"));
-        return;
-      }
+    const selectedRole = role;
+    if (!isSignupRole(selectedRole)) {
+      setError(t("signupSelectRole"));
+      return;
     }
 
     setLoading(true);
     setError("");
 
+    let authAccountCreated = false;
+    let recoveryStarted = false;
+    let keepSignupVisible = false;
     try {
-      // Generate a unique ID for the user
-      const userId = crypto.randomUUID();
-
-      // Check if phone number already exists
-      const { data: existingUser } = await supabase
-        .from("users")
-        .select("id")
-        .eq("phone", phone.trim())
-        .maybeSingle();
-
-      if (existingUser) {
-        setError(t("phoneAlreadyRegistered"));
-        setLoading(false);
+      const normalizedPhone = normalizePhone(phone);
+      if (normalizedPhone.length !== 10) {
+        setError(t("invalidPhone"));
         return;
       }
 
-      // Insert user data directly
-      const { error: insertError } = await supabase.from("users").insert({
-        id: userId,
-        role,
-        full_name: fullName.trim(),
-        phone: phone.trim(),
-        // Store password in plain text (not recommended for production)
-        password: password, // Note: This is insecure, but as requested
-        created_at: new Date().toISOString(),
+      const { data: authData, error: authError } = await supabase.auth.signUp({
+        email: `${normalizedPhone}@phone-auth.invalid`,
+        password,
+        options: {
+          data: {
+            full_name: fullName.trim(),
+            phone: normalizedPhone,
+            role: selectedRole,
+          },
+        },
       });
 
-      if (insertError) {
-        console.error("Insert error:", insertError);
-        setError(t("failedToCreateAccount"));
-        setLoading(false);
+      const alreadyRegistered = authError
+        ? /already|registered/i.test(authError.message)
+        : false;
+      if (authError && !alreadyRegistered) {
+        console.error("Supabase Auth signup error:", authError);
+        setError(`${t("failedToCreateAccount")} Please try again.`);
         return;
       }
 
-      // Store user session in localStorage
-      const userData = {
-        id: userId,
-        role,
-        full_name: fullName.trim(),
-        phone: phone.trim(),
-        created_at: new Date().toISOString(),
-      };
+      if (
+        authError ||
+        !authData.user ||
+        authData.user.identities?.length === 0
+      ) {
+        if (authError) {
+          console.info("Retrying signup through authenticated account recovery.");
+        }
 
-      localStorage.setItem("user", JSON.stringify(userData));
+        recoveryStarted = true;
+        onRecoveryStateChange(true);
 
-      // Dispatch custom event to trigger auth refresh
-      window.dispatchEvent(new CustomEvent("auth-change"));
+        const { data: signInData, error: signInError } =
+          await supabase.auth.signInWithPassword({
+            email: `${normalizedPhone}@phone-auth.invalid`,
+            password,
+          });
 
-      // Success - redirect will happen via useAuth
-      console.log("Account created successfully");
+        if (signInError || !signInData.user) {
+          if (signInError) {
+            console.error("Signup account recovery sign-in error:", signInError);
+          }
+          setError(
+            "An account may already exist for this phone. Check the password or sign in to that account.",
+          );
+          return;
+        }
+
+        authAccountCreated = true;
+
+        const { data: existingProfile, error: profileLookupError } =
+          await supabase
+            .from("users")
+            .select("id, role")
+            .eq("auth_user_id", signInData.user.id)
+            .maybeSingle();
+
+        if (profileLookupError) {
+          throw profileLookupError;
+        }
+
+        if (existingProfile) {
+          if (existingProfile.role !== selectedRole) {
+            const existingRole =
+              existingProfile.role === "driver" ||
+              existingProfile.role === "shipper"
+                ? existingProfile.role
+                : "another";
+            setError(
+              `This phone already has a ${existingRole} profile. Sign in to that account; its role cannot be changed during signup.`,
+            );
+            const { error: signOutError } = await supabase.auth.signOut();
+            if (signOutError) {
+              console.error(
+                "Unable to sign out after signup role mismatch:",
+                signOutError,
+              );
+              keepSignupVisible = true;
+            }
+            return;
+          }
+
+          await onProfileCreated();
+          return;
+        }
+
+        const { data: updatedAuthData, error: metadataError } =
+          await supabase.auth.updateUser({
+            data: {
+              full_name: fullName.trim(),
+              phone: normalizedPhone,
+              role: selectedRole,
+            },
+          });
+
+        if (metadataError) {
+          throw metadataError;
+        }
+        if (updatedAuthData.user?.id !== signInData.user.id) {
+          throw new Error("The recovered account did not match the signed-in user.");
+        }
+      } else {
+        authAccountCreated = true;
+      }
+
+      const { error: profileError } = await supabase.rpc(
+        "create_own_user_profile",
+        {
+          p_role: selectedRole,
+          p_full_name: fullName.trim(),
+          p_phone: normalizedPhone,
+        },
+      );
+
+      if (profileError) {
+        console.error("Signup profile insert error:", profileError);
+        throw profileError;
+      }
+
+      await onProfileCreated();
     } catch (err) {
       console.error("Unexpected signup error:", err);
-      setError(t("somethingWentWrong"));
+      if (authAccountCreated) {
+        try {
+          const { error: signOutError } = await supabase.auth.signOut();
+          if (signOutError) {
+            keepSignupVisible = recoveryStarted;
+            console.error(
+              "Unable to sign out after profile insert failure:",
+              signOutError,
+            );
+          }
+        } catch (signOutError) {
+          keepSignupVisible = recoveryStarted;
+          console.error(
+            "Unable to sign out after profile insert failure:",
+            signOutError,
+          );
+        }
+        setError(
+          "Your login was created, but profile setup did not finish. Retry with the same phone and password; we will reconnect securely and resume. Contact support if it continues.",
+        );
+      } else {
+        setError(`${t("failedToCreateAccount")} Please try again.`);
+      }
     } finally {
       setLoading(false);
+      if (recoveryStarted && !keepSignupVisible) {
+        onRecoveryStateChange(false);
+      }
     }
   }
 
@@ -250,12 +363,6 @@ export function Signup({ onGoLogin }: Props) {
                           title: t("shipper"),
                           desc: t("shipperSignupDesc"),
                         },
-                        {
-                          id: "admin" as Role,
-                          icon: "🛠️",
-                          title: t("admin"),
-                          desc: t("adminSignupDesc"),
-                        },
                       ].map((r) => (
                         <button
                           key={r.id}
@@ -340,22 +447,16 @@ export function Signup({ onGoLogin }: Props) {
                   <span className="text-2xl">
                     {role === "driver"
                       ? "🚛"
-                      : role === "shipper"
-                        ? "📦"
-                        : "🛠️"}
+                      : "📦"}
                   </span>
                   <h2 className="font-display text-2xl font-bold">
                     {role === "driver"
                       ? t("driverAccount")
-                      : role === "shipper"
-                        ? t("shipperAccount")
-                        : t("adminAccount")}
+                      : t("shipperAccount")}
                   </h2>
                 </div>
                 <p className="text-sm text-[rgb(var(--muted))] mb-6">
-                  {role === "admin"
-                    ? t("adminAccountsPurpose")
-                    : t("setYourPassword")}
+                  {t("setYourPassword")}
                 </p>
 
                 {/* Summary of step 1 */}
@@ -410,26 +511,6 @@ export function Signup({ onGoLogin }: Props) {
                       </p>
                     )}
                   </div>
-
-                  {role === "admin" && (
-                    <div>
-                      <label className="block text-sm font-medium mb-2">
-                        {t("adminAccessCode")}{" "}
-                        <span className="text-red-400">*</span>
-                      </label>
-                      <input
-                        type="text"
-                        value={adminCode}
-                        onChange={(e) => setAdminCode(e.target.value)}
-                        placeholder={t("enterSecretCode")}
-                        className="input-field"
-                        disabled={loading}
-                      />
-                      <p className="text-xs text-[rgb(var(--muted))] mt-1">
-                        {t("adminCodeCreateHint")}
-                      </p>
-                    </div>
-                  )}
 
                   {error && (
                     <div className="bg-red-50 dark:bg-red-900/20 border border-red-200 dark:border-red-800 text-red-600 dark:text-red-400 text-sm px-4 py-3 rounded-xl flex items-start gap-2">

@@ -29,14 +29,6 @@ export function DriverRecruitmentCard({ driver, disabled, onRecruit }: Props) {
         <p className="text-sm text-[rgb(var(--muted))]">
           Location: {locationText}
         </p>
-        <p className="text-sm text-[rgb(var(--muted))]">
-          Phone: {driver.phone || "N/A"}
-        </p>
-        {driver.license_number ? (
-          <p className="text-sm text-[rgb(var(--muted))]">
-            License: {driver.license_number}
-          </p>
-        ) : null}
         <p className="text-xs mt-2 inline-flex items-center px-2 py-1 rounded-full bg-zinc-100 dark:bg-zinc-800">
           {driver.availability_status}
         </p>

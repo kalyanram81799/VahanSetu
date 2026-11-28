@@ -20,6 +20,11 @@ export interface DriverLoadCard extends Load {
   safetyScore: number;
   demandLevel: number;
   recommendationScore: number;
+  trafficHotspotCount: number;
+  accidentZoneCount: number;
+  liveTrafficIncidentCount?: number;
+  liveAccidentCount?: number;
+  liveTrafficCondition?: string;
   cargoTypeLabel: string;
   cargoWeightLabel: string;
   truckTypeLabel: string;
@@ -30,10 +35,8 @@ export interface ShipperInsight {
   companyName: string;
   phone: string;
   location: string;
-  averageRating: number;
   loadsPosted: number;
   completionRate: number;
-  feedbackRate: number;
   badges: string[];
 }
 
@@ -161,6 +164,14 @@ export function NearbyLoads({
                     {Math.round(load.safetyScore)}/100
                   </p>
                 </div>
+                <div className="rounded-2xl bg-orange-50 dark:bg-orange-900/20 px-3 py-3">
+                  <p className="text-xs text-orange-700 dark:text-orange-300">Traffic hotspots</p>
+                  <p className="font-semibold text-orange-700 dark:text-orange-300">{load.liveTrafficIncidentCount ?? load.trafficHotspotCount}</p>
+                </div>
+                <div className="rounded-2xl bg-rose-50 dark:bg-rose-900/20 px-3 py-3">
+                  <p className="text-xs text-rose-700 dark:text-rose-300">Accident zones</p>
+                  <p className="font-semibold text-rose-700 dark:text-rose-300">{load.liveAccidentCount ?? load.accidentZoneCount}</p>
+                </div>
               </div>
 
               {shipperInsights[load.shipper_id] ? (
@@ -191,13 +202,6 @@ export function NearbyLoads({
                       <Phone className="w-3.5 h-3.5" />
                       {shipperInsights[load.shipper_id].phone ||
                         t("phoneUnavailable")}
-                    </p>
-                    <p>
-                      Rating:{" "}
-                      {shipperInsights[load.shipper_id].averageRating.toFixed(
-                        1,
-                      )}
-                      /5
                     </p>
                     <p className="inline-flex items-center gap-1.5">
                       <MapPin className="w-3.5 h-3.5" />

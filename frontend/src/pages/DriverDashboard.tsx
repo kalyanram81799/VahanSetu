@@ -14,7 +14,14 @@ import {
   Truck,
   User,
 } from "lucide-react";
-import { Load, Rating, UserProfile, supabase } from "../lib/supabase";
+import {
+  LOAD_SAFE_COLUMNS,
+  Load,
+  ProfileRatingSummary,
+  Rating,
+  UserProfile,
+  supabase,
+} from "../lib/supabase";
 import {
   findClosestCity,
   haversineDistance,
@@ -45,6 +52,11 @@ import { useTranslation } from "react-i18next";
 import SpeechRecognition, {
   useSpeechRecognition,
 } from "react-speech-recognition";
+import {
+  DIESEL_COST_PER_KM,
+  recommendRouteProfits,
+  predictRouteProfit,
+} from "../lib/mlApi";
 
 interface Props {
   profile: UserProfile;
@@ -69,7 +81,6 @@ type VoiceLanguage = "en-US" | "hi-IN" | "te-IN";
 type VoiceGender = "female" | "male";
 
 interface ShipperStats {
-  averageRating: number;
   posted: number;
   delivered: number;
 }
@@ -91,6 +102,27 @@ const ACCIDENT_ZONES: Array<[number, number]> = [
   [15.3647, 75.1337],
   [19.076, 72.8777],
 ];
+
+const TRAFFIC_HOTSPOT_RADIUS_KM = 25;
+const ACCIDENT_ZONE_RADIUS_KM = 20;
+
+function countRouteZones(
+  pickup: [number, number],
+  drop: [number, number],
+  zones: Array<[number, number]>,
+  radiusKm: number,
+) {
+  const midpoint: [number, number] = [
+    (pickup[0] + drop[0]) / 2,
+    (pickup[1] + drop[1]) / 2,
+  ];
+  return zones.filter(
+    (zone) =>
+      haversineDistance(zone, pickup) <= radiusKm ||
+      haversineDistance(zone, midpoint) <= radiusKm ||
+      haversineDistance(zone, drop) <= radiusKm,
+  ).length;
+}
 
 function normalizeTruckType(value?: string | null) {
   return value?.trim().toLowerCase() || "medium";
@@ -152,6 +184,18 @@ function buildLoadCard(
     (pickup[0] + drop[0]) / 2,
     (pickup[1] + drop[1]) / 2,
   ];
+  const trafficHotspotCount = countRouteZones(
+    pickup,
+    drop,
+    TRAFFIC_HOTSPOTS,
+    TRAFFIC_HOTSPOT_RADIUS_KM,
+  );
+  const accidentZoneCount = countRouteZones(
+    pickup,
+    drop,
+    ACCIDENT_ZONES,
+    ACCIDENT_ZONE_RADIUS_KM,
+  );
 
   const trafficPenalty = clamp(
     100 - distanceToClosest(midpoint, TRAFFIC_HOTSPOTS) * 4,
@@ -205,6 +249,8 @@ function buildLoadCard(
     safetyScore,
     demandLevel,
     recommendationScore,
+    trafficHotspotCount,
+    accidentZoneCount,
     cargoTypeLabel: load.cargo_type || "Mixed Freight",
     cargoWeightLabel: formatCargoWeight(load),
     truckTypeLabel: load.required_vehicle_type || "Medium",
@@ -273,6 +319,19 @@ export function DriverDashboard({ profile, onLogout, onProfileUpdate }: Props) {
   const [acceptedRecommendationIds, setAcceptedRecommendationIds] = useState<
     string[]
   >([]);
+  const [mlPrediction, setMlPrediction] = useState<number | null>(null);
+  const [predictedDeliveryHours, setPredictedDeliveryHours] = useState<number | null>(null);
+  const [mlLoading, setMlLoading] = useState(false);
+  const [mlRouteProfits, setMlRouteProfits] = useState<Record<string, number>>(
+    {},
+  );
+  const [mlRouteSignals, setMlRouteSignals] = useState<Record<string, {
+    traffic: number;
+    accidents: number;
+    condition: string;
+  }>>({});
+  const [mlRouteGeometry, setMlRouteGeometry] = useState<Record<string, [number, number][]>>({});
+  const [mlRouteDistances, setMlRouteDistances] = useState<Record<string, number>>({});
 
   const locationSyncSupportedRef = useRef(true);
   const nearbyLoadIdsRef = useRef<string[]>([]);
@@ -451,16 +510,60 @@ export function DriverDashboard({ profile, onLogout, onProfileUpdate }: Props) {
   }
 
   async function fetchRatingSummary() {
-    const { data } = await supabase
-      .from("ratings")
-      .select("rating")
-      .eq("driver_id", profile.id);
-    const rows = data || [];
-    const avg = rows.length
-      ? rows.reduce((sum, row) => sum + (row.rating || 0), 0) / rows.length
-      : 4.6;
-    setRatingSummary({ avg, count: rows.length });
+    const { data, error } = await supabase.rpc(
+      "get_profile_rating_summaries",
+      { p_driver_ids: [profile.id] },
+    );
+    if (error) {
+      toast("Failed to load your rating summary: " + error.message, "error");
+      return;
+    }
+
+    const summary = ((data || []) as ProfileRatingSummary[])[0];
+    setRatingSummary({
+      avg: summary ? Number(summary.average_rating) : 4.6,
+      count: summary ? Number(summary.rating_count) : 0,
+    });
   }
+
+  useEffect(() => {
+    if (!selectedLoad && !myLoad) {
+      setMlPrediction(null);
+      setPredictedDeliveryHours(null);
+      return;
+    }
+
+    const routeSource = selectedLoad || myLoad;
+    if (!routeSource) return;
+
+    const payload = {
+      start_city: routeSource.pickup_city || findClosestCity(routeSource.pickup_lat, routeSource.pickup_lng),
+      end_city: routeSource.drop_city || findClosestCity(routeSource.drop_lat, routeSource.drop_lng),
+      distance_km: Number(haversineDistance([routeSource.pickup_lat, routeSource.pickup_lng], [routeSource.drop_lat, routeSource.drop_lng]).toFixed(1)),
+      fuel_cost: Number(
+        (haversineDistance(
+          [routeSource.pickup_lat, routeSource.pickup_lng],
+          [routeSource.drop_lat, routeSource.drop_lng],
+        ) * DIESEL_COST_PER_KM).toFixed(2),
+      ),
+      toll_cost: Number((routeSource.price * 0.08).toFixed(2)),
+      payload_tons: Number((routeSource.cargo_weight || 6).toString().replace(/[^0-9.]/g, "") || 6),
+      urgency_level: routeSource.price > 12000 ? 4 : 2,
+      return_trip: Boolean(routeSource.status === "available" || routeSource.id.includes("return")),
+    };
+
+    setMlLoading(true);
+    predictRouteProfit(payload)
+      .then((result) => {
+        setMlPrediction(result.estimated_profit);
+        setPredictedDeliveryHours(result.predicted_delivery_hours);
+      })
+      .catch(() => {
+        setMlPrediction(null);
+        setPredictedDeliveryHours(null);
+      })
+      .finally(() => setMlLoading(false));
+  }, [selectedLoad, myLoad]);
 
   async function fetchRatingsForHistory(loadIds: string[]) {
     if (!loadIds.length) {
@@ -483,24 +586,22 @@ export function DriverDashboard({ profile, onLogout, onProfileUpdate }: Props) {
       new Set(loads.map((item) => item.shipper_id)),
     );
 
-    const [profilesResult, ratingsResult, shipperLoadsResult] =
-      await Promise.all([
-        supabase
-          .from("users")
-          .select("id, full_name, company_name, phone")
-          .in("id", shipperIds),
-        supabase
-          .from("ratings")
-          .select("shipper_id, rating")
-          .in("shipper_id", shipperIds),
-        supabase
-          .from("loads")
-          .select("shipper_id, status")
-          .in("shipper_id", shipperIds),
-      ]);
+    const [profilesResult, shipperLoadsResult] = await Promise.all([
+      supabase.rpc("get_marketplace_shipper_profiles", {
+        p_shipper_ids: shipperIds,
+      }),
+      supabase
+        .from("loads")
+        .select("shipper_id, status")
+        .in("shipper_id", shipperIds),
+    ]);
 
-    const profiles = profilesResult.data || [];
-    const ratings = ratingsResult.data || [];
+    const profiles = (profilesResult.data || []) as Array<{
+      id: string;
+      full_name: string;
+      company_name: string | null;
+      phone: string | null;
+    }>;
     const shipperLoads = shipperLoadsResult.data || [];
     const profileMap = Object.fromEntries(
       profiles.map((item) => [item.id, item]),
@@ -514,15 +615,7 @@ export function DriverDashboard({ profile, onLogout, onProfileUpdate }: Props) {
       const delivered = postedLoads.filter(
         (load) => load.status === "delivered",
       ).length;
-      const shipperRatings = ratings.filter(
-        (row) => row.shipper_id === shipperId,
-      );
-      const averageRating = shipperRatings.length
-        ? shipperRatings.reduce((sum, row) => sum + (row.rating || 0), 0) /
-          shipperRatings.length
-        : 0;
       statsMap[shipperId] = {
-        averageRating,
         posted: postedLoads.length,
         delivered,
       };
@@ -537,8 +630,6 @@ export function DriverDashboard({ profile, onLogout, onProfileUpdate }: Props) {
       const badges: string[] = [];
       if (stats.posted >= 5 && completionRate >= 70)
         badges.push("Verified Shipper");
-      if (completionRate >= 85 && stats.averageRating >= 4)
-        badges.push("Trusted Shipper");
 
       const profileRow = profileMap[shipperId];
       next[shipperId] = {
@@ -547,12 +638,8 @@ export function DriverDashboard({ profile, onLogout, onProfileUpdate }: Props) {
           profileRow?.company_name || profileRow?.full_name || "Shipper",
         phone: profileRow?.phone || "",
         location: "",
-        averageRating: stats.averageRating,
         loadsPosted: stats.posted,
         completionRate,
-        feedbackRate: stats.averageRating
-          ? clamp(stats.averageRating * 20, 0, 100)
-          : 0,
         badges,
       };
     });
@@ -561,12 +648,16 @@ export function DriverDashboard({ profile, onLogout, onProfileUpdate }: Props) {
   }
 
   async function fetchShipper(shipperId: string) {
-    const { data } = await supabase
-      .from("users")
-      .select("*")
-      .eq("id", shipperId)
-      .maybeSingle();
-    setShipperProfile(data || null);
+    const { data, error } = await supabase.rpc(
+      "get_assigned_shipper_profile",
+      { p_shipper_id: shipperId },
+    );
+    if (error) {
+      console.error("Unable to load assigned shipper details:", error);
+      setShipperProfile(null);
+      return;
+    }
+    setShipperProfile(data?.[0] || null);
   }
 
   async function fetchLoads() {
@@ -574,37 +665,61 @@ export function DriverDashboard({ profile, onLogout, onProfileUpdate }: Props) {
     const [availableResult, mineResult, historyResult] = await Promise.all([
       supabase
         .from("loads")
-        .select("*")
+        .select(LOAD_SAFE_COLUMNS)
         .eq("status", "available")
-        .or(`driver_id.is.null,driver_id.eq.${profile.id}`)
         .order("created_at", { ascending: false }),
       supabase
         .from("loads")
-        .select("*")
+        .select(LOAD_SAFE_COLUMNS)
         .eq("driver_id", profile.id)
         .in("status", ["available", "assigned", "in_transit"])
         .order("created_at", { ascending: false }),
       supabase
         .from("loads")
-        .select("*")
+        .select(LOAD_SAFE_COLUMNS)
         .eq("driver_id", profile.id)
         .eq("status", "delivered")
         .order("created_at", { ascending: false }),
     ]);
 
     setAvailableLoads(availableResult.data || []);
-    const mineLoads = mineResult.data || [];
+    const mineLoads = await attachCustomerContacts(mineResult.data || []);
     setAssignedLoads(mineLoads);
     setMyLoad(mineLoads[0] || null);
-    setHistory(historyResult.data || []);
+    const completedLoads = await attachCustomerContacts(historyResult.data || []);
+    setHistory(completedLoads);
 
     await Promise.all([
-      fetchRatingsForHistory((historyResult.data || []).map((item) => item.id)),
+      fetchRatingsForHistory(completedLoads.map((item) => item.id)),
       fetchRatingSummary(),
-      fetchShipperInsights(availableResult.data || []),
+      fetchShipperInsights([
+        ...(availableResult.data || []),
+        ...completedLoads,
+      ]),
     ]);
 
     setLoading(false);
+  }
+
+  async function attachCustomerContacts(loads: Load[]) {
+    return Promise.all(
+      loads.map(async (load) => {
+        const { data, error } = await supabase.rpc(
+          "get_load_customer_contact",
+          { p_load_id: load.id },
+        );
+        if (error) {
+          console.error("Unable to load authorized customer contact:", error);
+          return load;
+        }
+        const contact = data?.[0];
+        return {
+          ...load,
+          customer_name: contact?.customer_name || undefined,
+          customer_phone: contact?.customer_phone || undefined,
+        };
+      }),
+    );
   }
 
   async function syncDriverLocation(lat: number, lng: number) {
@@ -615,14 +730,10 @@ export function DriverDashboard({ profile, onLogout, onProfileUpdate }: Props) {
 
     if (!locationSyncSupportedRef.current) return;
 
-    const { error } = await supabase
-      .from("users")
-      .update({
-        current_lat: lat,
-        current_lng: lng,
-        last_location_update: new Date().toISOString(),
-      })
-      .eq("id", profile.id);
+    const { error } = await supabase.rpc("update_own_driver_location", {
+      p_lat: lat,
+      p_lng: lng,
+    });
 
     if (error) {
       const message = error.message.toLowerCase();
@@ -939,12 +1050,91 @@ export function DriverDashboard({ profile, onLogout, onProfileUpdate }: Props) {
     [enrichedLoads],
   );
 
+  useEffect(() => {
+    if (!enrichedLoads.length) {
+      setMlRouteProfits({});
+      return;
+    }
+
+    const routes = enrichedLoads.map((load) => ({
+      route_id: load.id,
+      start_city:
+        load.pickup_city || findClosestCity(load.pickup_lat, load.pickup_lng),
+      end_city: load.drop_city || findClosestCity(load.drop_lat, load.drop_lng),
+      distance_km: haversineDistance(
+        [load.pickup_lat, load.pickup_lng],
+        [load.drop_lat, load.drop_lng],
+      ),
+      fuel_cost: 0,
+      toll_cost: Number((Number(load.price || 0) * 0.08).toFixed(2)),
+      payload_tons: Number(load.cargo_weight || 6),
+      urgency_level: Number(load.price || 0) > 12000 ? 4 : 2,
+      return_trip: load.status === "available" || load.id.includes("return"),
+      traffic_hotspot_count: load.trafficHotspotCount,
+      accident_zone_count: load.accidentZoneCount,
+      pickup_lat: load.pickup_lat,
+      pickup_lng: load.pickup_lng,
+      drop_lat: load.drop_lat,
+      drop_lng: load.drop_lng,
+    }));
+
+    recommendRouteProfits(routes)
+      .then((result) => {
+        const profits: Record<string, number> = {};
+        const liveSignals: Record<string, {
+          traffic: number;
+          accidents: number;
+          condition: string;
+        }> = {};
+        const routeGeometry: Record<string, [number, number][]> = {};
+        const routeDistances: Record<string, number> = {};
+        result.routes.forEach((route) => {
+          if (route.route_id) {
+            profits[route.route_id] = route.calculated_profit;
+            liveSignals[route.route_id] = {
+              traffic: route.route?.traffic_hotspot_count ?? 0,
+              accidents: route.route?.accident_zone_count ?? 0,
+              condition: route.route?.traffic_condition ?? "unknown",
+            };
+            const coordinates = route.route_geometry?.coordinates;
+            if (Number.isFinite(route.distance_km)) {
+              routeDistances[route.route_id] = route.distance_km;
+            }
+            if (coordinates && coordinates.length > 1) {
+              routeGeometry[route.route_id] = coordinates.map(([lng, lat]) => [lat, lng]);
+            }
+          }
+        });
+        setMlRouteProfits(profits);
+        setMlRouteSignals(liveSignals);
+        setMlRouteGeometry(routeGeometry);
+        setMlRouteDistances(routeDistances);
+      })
+      .catch(() => {
+        setMlRouteProfits({});
+        setMlRouteSignals({});
+        setMlRouteGeometry({});
+        setMlRouteDistances({});
+      });
+  }, [enrichedLoads]);
+
   const recommendedLoads = useMemo(
     () =>
       [...enrichedLoads]
-        .sort((a, b) => b.recommendationScore - a.recommendationScore)
+        .map((load) => ({
+          ...load,
+          liveTrafficIncidentCount: mlRouteSignals[load.id]?.traffic,
+          liveAccidentCount: mlRouteSignals[load.id]?.accidents,
+          liveTrafficCondition: mlRouteSignals[load.id]?.condition,
+        }))
+        .sort(
+          (a, b) =>
+            (mlRouteProfits[b.id] ?? -Infinity) -
+              (mlRouteProfits[a.id] ?? -Infinity) ||
+            b.recommendationScore - a.recommendationScore,
+        )
         .slice(0, 8),
-    [enrichedLoads],
+    [enrichedLoads, mlRouteProfits, mlRouteSignals],
   );
 
   const returnTripLoads = useMemo(() => {
@@ -1024,6 +1214,11 @@ export function DriverDashboard({ profile, onLogout, onProfileUpdate }: Props) {
         );
       }
     }
+    if (mlPrediction !== null) {
+      notes.push(
+        `ML profit estimate for the selected route: ₹${Math.round(mlPrediction).toLocaleString("en-IN")}.`,
+      );
+    }
     if (!myLoad && returnTripLoads.length > 0) {
       notes.push(
         `${returnTripLoads.length} return trip opportunit${returnTripLoads.length > 1 ? "ies" : "y"} detected near your last drop location to reduce empty running.`,
@@ -1034,7 +1229,7 @@ export function DriverDashboard({ profile, onLogout, onProfileUpdate }: Props) {
         "Continue live tracking to unlock higher confidence AI route suggestions.",
       );
     return notes;
-  }, [demandBuckets, recommendedLoads, myLoad, returnTripLoads]);
+  }, [demandBuckets, recommendedLoads, myLoad, returnTripLoads, mlPrediction]);
 
   const cargoTypeDistribution = useMemo(() => {
     const grouped = history.reduce(
@@ -1214,11 +1409,7 @@ export function DriverDashboard({ profile, onLogout, onProfileUpdate }: Props) {
   }, [myLoad]);
 
   function canAcceptLoad(load: Load | DriverLoadCard) {
-    if (load.status === "assigned" && load.driver_id === profile.id) {
-      return true;
-    }
-    if (load.status !== "available") return false;
-    if (load.driver_id && load.driver_id !== profile.id) return false;
+    if (load.status !== "available" || load.driver_id !== null) return false;
     if (!myLoad) return true;
     return myLoad.id === load.id;
   }
@@ -1230,59 +1421,15 @@ export function DriverDashboard({ profile, onLogout, onProfileUpdate }: Props) {
     }
 
     setAccepting(true);
-    const isRecruitedAssignedLoad =
-      load.status === "assigned" && load.driver_id === profile.id;
-
-    let error: { message: string } | null = null;
-
-    if (isRecruitedAssignedLoad) {
-      const { error: recruitedAcceptError } = await supabase
-        .from("loads")
-        .update({ status: "assigned" })
-        .eq("id", load.id)
-        .eq("driver_id", profile.id)
-        .eq("status", "assigned");
-      error = recruitedAcceptError;
-    } else {
-      let acceptQuery = supabase
-        .from("loads")
-        .update({ driver_id: profile.id, status: "assigned" })
-        .eq("id", load.id)
-        .eq("status", "available");
-
-      acceptQuery = load.driver_id
-        ? acceptQuery.eq("driver_id", profile.id)
-        : acceptQuery.is("driver_id", null);
-
-      const { error: regularAcceptError } = await acceptQuery;
-      error = regularAcceptError;
-    }
+    const { error } = await supabase.rpc("accept_available_load", {
+      p_load_id: load.id,
+    });
 
     if (error) {
       toast(`Failed to accept load: ${error.message}`, "error");
       console.error(error);
     } else {
-      const { error: recruitmentError } = await supabase
-        .from("driver_recruitments")
-        .update({ status: "accepted" })
-        .eq("driver_id", profile.id)
-        .eq("load_id", load.id);
-
-      if (recruitmentError) {
-        const isMissingRecruitmentTable =
-          recruitmentError.message.includes("public.driver_recruitments") ||
-          recruitmentError.message.toLowerCase().includes("schema cache");
-        if (!isMissingRecruitmentTable) {
-          console.error(recruitmentError);
-        }
-      }
-
-      toast(
-        isRecruitedAssignedLoad
-          ? "Load accepted. It is now ready to start trip."
-          : "Load accepted successfully.",
-        "success",
-      );
+      toast("Load accepted successfully.", "success");
       speakFeedback({
         en: "Load accepted successfully.",
         hi: "लोड सफलतापूर्वक स्वीकार किया गया।",
@@ -1315,29 +1462,10 @@ export function DriverDashboard({ profile, onLogout, onProfileUpdate }: Props) {
     setProcessingLifecycle(true);
     let error: { message: string } | null = null;
 
-    const deliveredAt = new Date().toISOString();
-    const { error: withDeliveredAtError } = await supabase
-      .from("loads")
-      .update({ status: "delivered", delivered_at: deliveredAt })
-      .eq("id", loadId)
-      .eq("driver_id", profile.id);
-
-    if (withDeliveredAtError) {
-      const message = withDeliveredAtError.message.toLowerCase();
-      const missingDeliveredAtColumn =
-        message.includes("delivered_at") || message.includes("schema cache");
-
-      if (missingDeliveredAtColumn) {
-        const { error: fallbackError } = await supabase
-          .from("loads")
-          .update({ status: "delivered" })
-          .eq("id", loadId)
-          .eq("driver_id", profile.id);
-        error = fallbackError;
-      } else {
-        error = withDeliveredAtError;
-      }
-    }
+    const { error: deliveryError } = await supabase.rpc("deliver_own_load", {
+      p_load_id: loadId,
+    });
+    error = deliveryError;
 
     if (error) {
       toast(`Failed to update load status: ${error.message}`, "error");
@@ -1361,12 +1489,9 @@ export function DriverDashboard({ profile, onLogout, onProfileUpdate }: Props) {
 
   async function startTrip(loadId: string) {
     setProcessingLifecycle(true);
-    const { error } = await supabase
-      .from("loads")
-      .update({ status: "in_transit" })
-      .eq("id", loadId)
-      .eq("driver_id", profile.id)
-      .in("status", ["assigned", "available"]);
+    const { error } = await supabase.rpc("start_own_load", {
+      p_load_id: loadId,
+    });
 
     if (error) {
       toast(`Failed to start trip: ${error.message}`, "error");
@@ -1393,32 +1518,15 @@ export function DriverDashboard({ profile, onLogout, onProfileUpdate }: Props) {
     if (!myLoad) return;
 
     setProcessingLifecycle(true);
-    const { error } = await supabase
-      .from("loads")
-      .update({ driver_id: null, status: "available" })
-      .eq("id", myLoad.id)
-      .eq("driver_id", profile.id);
+    const { error } = await supabase.rpc("release_own_assigned_load", {
+      p_load_id: myLoad.id,
+    });
 
     if (error) {
       toast(`Failed to cancel load: ${error.message}`, "error");
       console.error(error);
       setProcessingLifecycle(false);
       return;
-    }
-
-    const { error: recruitmentError } = await supabase
-      .from("driver_recruitments")
-      .update({ status: "rejected" })
-      .eq("driver_id", profile.id)
-      .eq("load_id", myLoad.id);
-
-    if (recruitmentError) {
-      const isMissingRecruitmentTable =
-        recruitmentError.message.includes("public.driver_recruitments") ||
-        recruitmentError.message.toLowerCase().includes("schema cache");
-      if (!isMissingRecruitmentTable) {
-        console.error(recruitmentError);
-      }
     }
 
     toast("Load cancelled.", "success");
@@ -1654,6 +1762,9 @@ export function DriverDashboard({ profile, onLogout, onProfileUpdate }: Props) {
             <div className="flex items-center justify-between gap-3">
               <div>
                 <p className="text-sm font-semibold">
+                  {shipperInsights[load.shipper_id]?.companyName || "Shipper"}
+                </p>
+                <p className="text-xs text-[rgb(var(--muted))] mt-1">
                   Load #{load.id.slice(0, 8)}
                 </p>
                 <p className="text-xs text-[rgb(var(--muted))] mt-1">
@@ -1747,7 +1858,13 @@ export function DriverDashboard({ profile, onLogout, onProfileUpdate }: Props) {
         }}
       />
 
-      <AIAdvisor suggestions={aiSuggestions} />
+      <AIAdvisor
+        suggestions={
+          mlLoading
+            ? ["Loading live ML route profit estimate..."]
+            : aiSuggestions
+        }
+      />
 
       <div className="grid grid-cols-1 2xl:grid-cols-[1.45fr_0.95fr] gap-5">
         <NearbyLoads
@@ -1777,6 +1894,13 @@ export function DriverDashboard({ profile, onLogout, onProfileUpdate }: Props) {
       <DriverMapPanel
         loads={driverMapLoads}
         selectedLoad={selectedLoad || myLoad}
+        shipperProfile={shipperProfile}
+        predictedDeliveryHours={predictedDeliveryHours}
+        routeDistanceKm={
+          (selectedLoad || myLoad)
+            ? mlRouteDistances[(selectedLoad || myLoad)!.id]
+            : undefined
+        }
         onSelectLoad={(load) => {
           const selected = enrichedLoads.find((item) => item.id === load.id);
           if (selected) {
@@ -1788,6 +1912,11 @@ export function DriverDashboard({ profile, onLogout, onProfileUpdate }: Props) {
         driverPosition={driverPos}
         highlightedLoadIds={returnTripLoads.map((load) => load.id)}
         workHeatZones={heatZones}
+        routeGeometry={
+          (selectedLoad || myLoad)
+            ? mlRouteGeometry[(selectedLoad || myLoad)!.id]
+            : undefined
+        }
       />
 
       <div className="grid grid-cols-1 2xl:grid-cols-[1.2fr_0.8fr] gap-5">
@@ -2110,7 +2239,11 @@ export function DriverDashboard({ profile, onLogout, onProfileUpdate }: Props) {
                           if (selected) setSelectedLoad(selected);
                         }}
                         driverPosition={driverPos}
+                        shipperProfile={shipperProfile}
+                        predictedDeliveryHours={predictedDeliveryHours}
+                        routeDistanceKm={myLoad ? mlRouteDistances[myLoad.id] : undefined}
                         workHeatZones={heatZones}
+                        routeGeometry={myLoad ? mlRouteGeometry[myLoad.id] : undefined}
                       />
                     </div>
                   )}
@@ -2133,6 +2266,13 @@ export function DriverDashboard({ profile, onLogout, onProfileUpdate }: Props) {
                     <DriverMapPanel
                       loads={driverMapLoads}
                       selectedLoad={selectedLoad || myLoad}
+                      shipperProfile={shipperProfile}
+                      predictedDeliveryHours={predictedDeliveryHours}
+                      routeDistanceKm={
+                        (selectedLoad || myLoad)
+                          ? mlRouteDistances[(selectedLoad || myLoad)!.id]
+                          : undefined
+                      }
                       onSelectLoad={(load) => {
                         const selected = enrichedLoads.find(
                           (item) => item.id === load.id,
@@ -2148,6 +2288,11 @@ export function DriverDashboard({ profile, onLogout, onProfileUpdate }: Props) {
                         (load) => load.id,
                       )}
                       workHeatZones={heatZones}
+                      routeGeometry={
+                        (selectedLoad || myLoad)
+                          ? mlRouteGeometry[(selectedLoad || myLoad)!.id]
+                          : undefined
+                      }
                     />
                   )}
 

@@ -15,19 +15,20 @@ export function Login({ onGoSignup }: Props) {
   const [role, setRole] = useState<"driver" | "shipper" | "admin" | "">("");
   const [phone, setPhone] = useState("");
   const [password, setPassword] = useState("");
-  const [adminCode, setAdminCode] = useState("");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   const [showPass, setShowPass] = useState(false);
   const { dark, toggle } = useTheme();
 
-  function validatePhone(value: string) {
+  function normalizePhone(value: string) {
     const digits = value.replace(/\D/g, "");
-    const normalized =
-      digits.length === 12 && digits.startsWith("91")
-        ? digits.slice(2)
-        : digits;
-    return normalized.length === 10;
+    return digits.length === 12 && digits.startsWith("91")
+      ? digits.slice(2)
+      : digits;
+  }
+
+  function validatePhone(value: string) {
+    return normalizePhone(value).length === 10;
   }
 
   async function handleLogin(e: React.FormEvent) {
@@ -37,65 +38,87 @@ export function Login({ onGoSignup }: Props) {
       return;
     }
     if (!phone.trim() || !password) return;
-    if (!validatePhone(phone)) {
+    const normalizedPhone = normalizePhone(phone);
+    if (normalizedPhone.length !== 10) {
       setError(t("invalidPhone"));
       return;
-    }
-    if (role === "admin") {
-      const adminSecret = import.meta.env.VITE_ADMIN_SECRET || "";
-      if (!adminCode || adminCode !== adminSecret) {
-        setError(t("invalidAdminCode"));
-        return;
-      }
     }
 
     setLoading(true);
     setError("");
 
+    let hasAuthenticatedSession = false;
+    const signOutAndSetError = async (message: string) => {
+      try {
+        const { error: signOutError } = await supabase.auth.signOut();
+        if (signOutError) {
+          console.error("Unable to sign out after login denial:", signOutError);
+        }
+      } catch (signOutError) {
+        console.error("Unable to sign out after login denial:", signOutError);
+      }
+      setError(message);
+    };
+
     try {
-      // Query user by role, phone and password
-      const { data: userData, error } = await supabase
+      const { data: authData, error: authError } =
+        await supabase.auth.signInWithPassword({
+          email: `${normalizedPhone}@phone-auth.invalid`,
+          password,
+        });
+
+      if (authError || !authData.user) {
+        setError(t("wrongPhoneOrPassword"));
+        return;
+      }
+      hasAuthenticatedSession = true;
+
+      const { data: userData, error: profileError } = await supabase
         .from("users")
-        .select("*")
-        .eq("role", role)
-        .eq("phone", phone.trim())
-        .eq("password", password)
+        .select(
+          "id, role, full_name, phone, approval_status, license_status, admin_message",
+        )
+        .eq("auth_user_id", authData.user.id)
         .maybeSingle();
 
-      if (error) {
-        console.error("Login query error:", error);
-        setError(t("somethingWentWrong"));
-        setLoading(false);
+      if (profileError) {
+        console.error("Login profile query error:", profileError);
+        await signOutAndSetError(t("somethingWentWrong"));
         return;
       }
 
       if (!userData) {
-        setError(t("wrongPhoneOrPassword"));
-        setLoading(false);
+        await signOutAndSetError(t("somethingWentWrong"));
+        return;
+      }
+
+      if (userData.role !== role) {
+        await signOutAndSetError(t("wrongPhoneOrPassword"));
         return;
       }
 
       // Check account approval status
       const status = userData.approval_status;
       if (status === "pending_review") {
-        setError(t("accountPendingApprovalMessage"));
-        setLoading(false);
+        await signOutAndSetError(t("accountPendingApprovalMessage"));
         return;
       }
       if (status === "rejected") {
         const msg = userData.admin_message
           ? ` ${t("reason")} ${userData.admin_message}`
           : "";
-        setError(`${t("accountRejectedMessage")}${msg} ${t("contactSupport")}`);
-        setLoading(false);
+        await signOutAndSetError(
+          `${t("accountRejectedMessage")}${msg} ${t("contactSupport")}`,
+        );
         return;
       }
       if (status === "disabled") {
         const msg = userData.admin_message
           ? ` ${t("reason")} ${userData.admin_message}`
           : "";
-        setError(`${t("accountDisabledMessage")}${msg} ${t("contactSupport")}`);
-        setLoading(false);
+        await signOutAndSetError(
+          `${t("accountDisabledMessage")}${msg} ${t("contactSupport")}`,
+        );
         return;
       }
 
@@ -105,24 +128,18 @@ export function Login({ onGoSignup }: Props) {
           const msg = userData.admin_message
             ? ` ${t("reason")} ${userData.admin_message}`
             : ` ${t("resubmitLicenseDetails")}`;
-          setError(`${t("licenseRejectedMessage")}${msg}`);
+          await signOutAndSetError(`${t("licenseRejectedMessage")}${msg}`);
         } else {
-          setError(t("licensePendingDashboardBlocked"));
+          await signOutAndSetError(t("licensePendingDashboardBlocked"));
         }
-        setLoading(false);
         return;
       }
-
-      // Store user session in localStorage
-      localStorage.setItem("user", JSON.stringify(userData));
-
-      // Dispatch custom event to trigger auth refresh
-      window.dispatchEvent(new CustomEvent("auth-change"));
-
-      console.log("Login successful for user:", userData.id);
-      // useAuth will detect the localStorage change and update
     } catch (err) {
-      setError(t("somethingWentWrong"));
+      if (hasAuthenticatedSession) {
+        await signOutAndSetError(t("somethingWentWrong"));
+      } else {
+        setError(t("somethingWentWrong"));
+      }
       console.error(err);
     } finally {
       setLoading(false);
@@ -138,7 +155,11 @@ export function Login({ onGoSignup }: Props) {
           <div className="absolute bottom-20 right-10 w-96 h-96 bg-brand-300 rounded-full blur-3xl" />
         </div>
         <div className="relative text-white text-center">
-          <div className="text-7xl mb-6">🚛</div>
+          <img
+            src="/load_system_removed%20(1).png"
+            alt="Vahana Setu logistics truck"
+            className="mx-auto mb-6 w-full max-w-lg rounded-3xl object-cover shadow-2xl shadow-black/20"
+          />
           <h1 className="font-display text-5xl font-bold mb-4">Vahana Setu</h1>
           <p className="text-brand-100 text-lg max-w-sm leading-relaxed">
             Eliminate empty return trips. Connect loads to drivers across India
@@ -161,7 +182,7 @@ export function Login({ onGoSignup }: Props) {
 
       {/* Right form */}
       <div className="flex-1 flex flex-col items-center justify-center p-6">
-        <div className="absolute top-6 left-6">
+        <div className="absolute top-2 left-6">
           <LanguageSelector compact />
         </div>
         <div className="absolute top-6 right-6">
@@ -171,9 +192,11 @@ export function Login({ onGoSignup }: Props) {
         <div className="w-full max-w-md">
           {/* Mobile logo */}
           <div className="lg:hidden text-center mb-8">
-            <div className="inline-flex items-center justify-center w-14 h-14 rounded-2xl bg-brand-500 shadow-lg mb-3">
-              <span className="text-2xl">🚛</span>
-            </div>
+            <img
+              src="/load_system_removed%20(1).png"
+              alt="Vahana Setu logistics truck"
+              className="mx-auto mb-3 h-20 w-full rounded-2xl object-cover shadow-lg"
+            />
             <h1 className="font-display text-3xl font-bold">{t("appName")}</h1>
           </div>
 
@@ -274,28 +297,6 @@ export function Login({ onGoSignup }: Props) {
                 </div>
               </div>
 
-              {role === "admin" && (
-                <div>
-                  <label className="block text-sm font-medium mb-2">
-                    {t("adminAccessCode")}
-                  </label>
-                  <input
-                    type="text"
-                    value={adminCode}
-                    onChange={(e) => {
-                      setAdminCode(e.target.value);
-                      setError("");
-                    }}
-                    placeholder={t("enterSecretCode")}
-                    className="input-field"
-                    disabled={loading}
-                  />
-                  <p className="text-xs text-[rgb(var(--muted))] mt-1">
-                    {t("adminCodeHint")}
-                  </p>
-                </div>
-              )}
-
               {error && (
                 <div className="bg-red-50 dark:bg-red-900/20 border border-red-200 dark:border-red-800 text-red-600 dark:text-red-400 text-sm px-4 py-3 rounded-xl flex items-start gap-2">
                   <span className="mt-0.5">⚠️</span> {error}
@@ -305,13 +306,7 @@ export function Login({ onGoSignup }: Props) {
               <button
                 type="submit"
                 className="btn-primary w-full flex items-center justify-center gap-2"
-                disabled={
-                  loading ||
-                  !role ||
-                  !phone.trim() ||
-                  !password ||
-                  (role === "admin" && !adminCode)
-                }
+                disabled={loading || !role || !phone.trim() || !password}
               >
                 {loading ? <Spinner size="sm" /> : null}
                 {loading ? t("signingIn") : `${t("signIn")} →`}

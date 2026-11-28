@@ -1,0 +1,49 @@
+# Node
+node_modules/
+dist/
+
+# Environment files
+.env
+.env.*
+!.env.example
+
+# Python
+.venv/
+.venv*/
+venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+
+# Build files
+build/
+*.egg-info/
+*.tsbuildinfo
+backend/target/
+
+# IDE
+.vscode/
+
+# Local tooling state
+.tsupgrader/
+supabase/.temp/
+
+# OSM data
+data/osm/*.pbf
+data/osm/*.osm.pbf
+backend/data/osm/*.pbf
+backend/data/osm/*.osm.pbf
+
+# Routing cache
+cache/osm_regions/*
+cache/road_graphs/*
+
+# Unused ML models
+backend/models/route_model.joblib
+backend/models/route_model_v2.joblib
+
+# Generated Vite files
+vite.config.js
+vite.config.d.ts
+
+backend/app/data/osm/*.osm.pbf

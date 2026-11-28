@@ -16,6 +16,17 @@ function App() {
   const { user, profile, profileComplete, loading, logout, refetchProfile } =
     useAuth();
   const [authPage, setAuthPage] = useState<AuthPage>("login");
+  const [signupRecoveryPending, setSignupRecoveryPending] = useState(false);
+
+  if (authPage === "signup" && signupRecoveryPending) {
+    return (
+      <Signup
+        onGoLogin={() => setAuthPage("login")}
+        onProfileCreated={refetchProfile}
+        onRecoveryStateChange={setSignupRecoveryPending}
+      />
+    );
+  }
 
   if (loading) {
     return (
@@ -33,7 +44,13 @@ function App() {
   // Not logged in
   if (!user) {
     if (authPage === "signup")
-      return <Signup onGoLogin={() => setAuthPage("login")} />;
+      return (
+        <Signup
+          onGoLogin={() => setAuthPage("login")}
+          onProfileCreated={refetchProfile}
+          onRecoveryStateChange={setSignupRecoveryPending}
+        />
+      );
     return <Login onGoSignup={() => setAuthPage("signup")} />;
   }
 

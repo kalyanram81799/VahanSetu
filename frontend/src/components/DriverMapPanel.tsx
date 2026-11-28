@@ -1,19 +1,24 @@
 import React, { useMemo, useState } from "react";
-import { AlertTriangle, Map, TrafficCone } from "lucide-react";
-import { Load } from "../lib/supabase";
+import { AlertTriangle, Map, Phone, TrafficCone } from "lucide-react";
+import { Load, UserProfile } from "../lib/supabase";
 import { MapView } from "./MapView";
+import { haversineDistance } from "../lib/locations";
 
 interface Props {
   loads: Load[];
   selectedLoad: Load | null;
   onSelectLoad: (load: Load) => void;
   driverPosition: [number, number] | null;
+  shipperProfile?: UserProfile | null;
+  predictedDeliveryHours?: number | null;
+  routeDistanceKm?: number | null;
   highlightedLoadIds?: string[];
   workHeatZones?: Array<{
     zone: string;
     trips: number;
     center: [number, number];
   }>;
+  routeGeometry?: [number, number][];
 }
 
 export function DriverMapPanel({
@@ -21,8 +26,12 @@ export function DriverMapPanel({
   selectedLoad,
   onSelectLoad,
   driverPosition,
+  shipperProfile,
+  predictedDeliveryHours,
+  routeDistanceKm,
   highlightedLoadIds = [],
   workHeatZones = [],
+  routeGeometry,
 }: Props) {
   const [showTrafficHotspots, setShowTrafficHotspots] = useState(true);
   const [showAccidentZones, setShowAccidentZones] = useState(true);
@@ -83,8 +92,58 @@ export function DriverMapPanel({
           showAccidentZones={showAccidentZones}
           showDemandHeatmap={showDemandHeatmap}
           workHeatZones={workHeatZones}
+          routeGeometry={routeGeometry}
         />
       </div>
+
+      {selectedLoad ? (
+        <div className="mt-5 rounded-[1.5rem] bg-zinc-50 dark:bg-zinc-900 px-4 py-4">
+          {(() => {
+            const distanceKm = haversineDistance(
+              [selectedLoad.pickup_lat, selectedLoad.pickup_lng],
+              [selectedLoad.drop_lat, selectedLoad.drop_lng],
+            );
+            const displayDistanceKm = routeDistanceKm ?? distanceKm;
+            const price = Number(selectedLoad.price || distanceKm * 85);
+            const diesel = distanceKm * 40;
+            const toll = price * 0.08;
+            const maintenance = distanceKm * 2;
+            const commission = price * 0.05;
+            const profit = price - diesel - toll - maintenance - commission;
+            return (
+              <>
+                <h3 className="font-semibold">Selected load details</h3>
+                <p className="text-sm mt-2">
+                  {selectedLoad.pickup_city || "Pickup"} to {selectedLoad.drop_city || "Drop"} · {displayDistanceKm.toFixed(1)} km
+                </p>
+                <p className="text-sm mt-1">
+                  Weight: {selectedLoad.cargo_weight || "Not provided"} tons
+                </p>
+                <p className="text-sm mt-1 text-orange-600 dark:text-orange-400">
+                  Traffic hotspots: {selectedLoad.trafficHotspotCount ?? 0}
+                  <span className="mx-2 text-[rgb(var(--muted))]">|</span>
+                  Accident zones: {selectedLoad.accidentZoneCount ?? 0}
+                </p>
+                <p className="text-sm mt-1 text-indigo-600 dark:text-indigo-400">
+                  Predicted delivery time: {predictedDeliveryHours != null
+                    ? `${predictedDeliveryHours.toFixed(1)} hours`
+                    : "Calculating..."}
+                </p>
+                <p className="text-sm mt-1 inline-flex items-center gap-2">
+                  <Phone className="w-4 h-4" />
+                  {shipperProfile?.company_name || shipperProfile?.full_name || "Shipper"} · {shipperProfile?.phone || "Phone unavailable"}
+                </p>
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 mt-4 text-xs">
+                  <p>Price<strong className="block text-sm">₹{Math.round(price).toLocaleString("en-IN")}</strong></p>
+                  <p>Diesel<strong className="block text-sm">₹{Math.round(diesel).toLocaleString("en-IN")}</strong></p>
+                  <p>Expenses<strong className="block text-sm">₹{Math.round(toll + maintenance + commission).toLocaleString("en-IN")}</strong></p>
+                  <p className="text-emerald-600 dark:text-emerald-400">Profit<strong className="block text-sm">₹{Math.round(profit).toLocaleString("en-IN")}</strong></p>
+                </div>
+              </>
+            );
+          })()}
+        </div>
+      ) : null}
     </section>
   );
 }

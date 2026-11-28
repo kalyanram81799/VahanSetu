@@ -1,5 +1,10 @@
 import React, { useEffect, useState, useMemo } from "react";
-import { supabase, Rating, UserProfile, AuditLog } from "../lib/supabase";
+import {
+  supabase,
+  UserProfile,
+  AuditLog,
+  ProfileRatingSummary,
+} from "../lib/supabase";
 import { Sidebar } from "../components/Sidebar";
 import { DarkToggle } from "../components/DarkToggle";
 import { useTheme } from "../hooks/useTheme";
@@ -151,7 +156,9 @@ export function AdminDashboard({
     setLoading(true);
     const { data, error } = await supabase
       .from("users")
-      .select("*")
+      .select(
+        "id, role, full_name, phone, created_at, approval_status, license_status, admin_message, truck_type, truck_capacity, truck_number, license_number, experience_years, preferred_locations, company_name, gst_number, cargo_types, business_address",
+      )
       .order("created_at", { ascending: false });
     if (error) {
       toast("Failed to load users: " + error.message, "error");
@@ -159,24 +166,32 @@ export function AdminDashboard({
       return;
     }
     setUsers(data || []);
-    fetchRatingSummary();
+    await fetchRatingSummary(
+      (data || []).filter((user) => user.role === "driver").map((user) => user.id),
+    );
     setLoading(false);
   }
 
-  async function fetchRatingSummary() {
-    const { data } = await supabase.from("ratings").select("driver_id, rating");
+  async function fetchRatingSummary(driverIds: string[]) {
+    if (driverIds.length === 0) {
+      setRatingSummary({});
+      return;
+    }
+
+    const { data, error } = await supabase.rpc(
+      "get_profile_rating_summaries",
+      { p_driver_ids: driverIds },
+    );
+    if (error) {
+      toast("Failed to load rating summaries: " + error.message, "error");
+      return;
+    }
+
     const summary: Record<string, { avg: number; count: number }> = {};
-    (data || []).forEach((r: any) => {
-      const prev = summary[r.driver_id] || { avg: 0, count: 0 };
-      summary[r.driver_id] = {
-        count: prev.count + 1,
-        avg: prev.avg + r.rating,
-      };
-    });
-    Object.keys(summary).forEach((id) => {
-      summary[id] = {
-        count: summary[id].count,
-        avg: Math.round((summary[id].avg / summary[id].count) * 10) / 10,
+    ((data || []) as ProfileRatingSummary[]).forEach((row) => {
+      summary[row.profile_id] = {
+        count: Number(row.rating_count),
+        avg: Number(row.average_rating),
       };
     });
     setRatingSummary(summary);
@@ -185,26 +200,12 @@ export function AdminDashboard({
   async function fetchAuditLogs() {
     const { data } = await supabase
       .from("audit_logs")
-      .select("*")
+      .select(
+        "id, admin_id, admin_name, action, target_user_id, target_user_name, details, created_at",
+      )
       .order("created_at", { ascending: false })
       .limit(100);
     setAuditLogs(data || []);
-  }
-
-  async function addAuditLog(
-    action: string,
-    targetUser: UserProfile,
-    details: string,
-  ) {
-    await supabase.from("audit_logs").insert({
-      admin_id: profile.id,
-      admin_name: profile.full_name,
-      action,
-      target_user_id: targetUser.id,
-      target_user_name: targetUser.full_name,
-      details,
-    });
-    fetchAuditLogs();
   }
 
   async function updateUserStatus(
@@ -213,17 +214,18 @@ export function AdminDashboard({
     message?: string,
   ) {
     setActionLoading(user.id + "_" + newStatus);
-    const updates: any = { approval_status: newStatus };
+    const updates: Partial<UserProfile> = { approval_status: newStatus };
     if (message) updates.admin_message = message;
     if (newStatus === "active" && user.role === "driver")
       updates.license_status = "approved";
     if (newStatus === "rejected" && user.role === "driver")
       updates.license_status = "rejected";
 
-    const { error } = await supabase
-      .from("users")
-      .update(updates)
-      .eq("id", user.id);
+    const { error } = await supabase.rpc("admin_set_user_approval", {
+      p_user_id: user.id,
+      p_status: newStatus,
+      p_admin_message: message || null,
+    });
     if (error) {
       toast("Failed to update user: " + error.message, "error");
       setActionLoading(null);
@@ -243,11 +245,7 @@ export function AdminDashboard({
             ? "disabled"
             : "re-enabled";
 
-    const logMessage = message
-      ? `Admin ${actionLabel} ${user.role} ${user.full_name}. Message: "${message}"`
-      : `Admin ${actionLabel} ${user.role} ${user.full_name}.`;
-
-    await addAuditLog(`user_${newStatus}`, user, logMessage);
+    await fetchAuditLogs();
     toast(`${user.full_name} has been ${actionLabel}.`, "success");
     setActionLoading(null);
   }
@@ -256,19 +254,41 @@ export function AdminDashboard({
     if (!window.confirm(`Delete ${user.full_name}? This cannot be undone.`))
       return;
     setActionLoading(user.id + "_delete");
-    const { error } = await supabase.from("users").delete().eq("id", user.id);
+    const { data, error } = await supabase.functions.invoke("admin-delete-user", {
+      body: { targetProfileId: user.id },
+    });
     if (error) {
       toast("Failed to delete: " + error.message, "error");
       setActionLoading(null);
       return;
     }
-    await addAuditLog(
-      "user_deleted",
-      user,
-      `Admin deleted ${user.role} account for ${user.full_name}.`,
-    );
-    setUsers((prev) => prev.filter((u) => u.id !== user.id));
-    toast(`${user.full_name} deleted.`, "success");
+    if (!data?.success || !data.authDeleted) {
+      toast("The deletion service returned an unexpected response.", "error");
+      setActionLoading(null);
+      return;
+    }
+
+    await fetchAuditLogs();
+    if (data.profileRemoved === true) {
+      setUsers((prev) => prev.filter((u) => u.id !== user.id));
+    } else {
+      await fetchUsers();
+    }
+
+    if (data.profileRemoved !== true) {
+      toast(
+        data.warning ||
+          `The Auth account for ${user.full_name} was deleted, but profile removal could not be verified.`,
+        "error",
+      );
+    } else if (data.auditFinalized === false) {
+      toast(
+        `${user.full_name} deleted, but the audit log could not be finalized.`,
+        "error",
+      );
+    } else {
+      toast(`${user.full_name} deleted.`, "success");
+    }
     setActionLoading(null);
   }
 

@@ -3,8 +3,10 @@ import {
   supabase,
   DriverCandidate,
   Load,
+  ProfileRatingSummary,
   Rating,
   UserProfile,
+  LOAD_SAFE_COLUMNS,
 } from "../lib/supabase";
 import { Sidebar } from "../components/Sidebar";
 import { MapView } from "../components/MapView";
@@ -50,6 +52,7 @@ import {
   findClosestCity,
   haversineDistance,
 } from "../lib/locations";
+import { LOAD_RATE_PER_KM } from "../lib/mlApi";
 
 export function ShipperDashboard({
   profile,
@@ -97,6 +100,7 @@ export function ShipperDashboard({
   // Post form state
   const [pickupCity, setPickupCity] = useState("");
   const [dropCity, setDropCity] = useState("");
+  const [cargoWeight, setCargoWeight] = useState("");
   const [pickupPoint, setPickupPoint] = useState<[number, number] | null>(null);
   const [dropPoint, setDropPoint] = useState<[number, number] | null>(null);
   const [mapClickMode, setMapClickMode] = useState<"pickup" | "drop" | null>(
@@ -546,7 +550,7 @@ export function ShipperDashboard({
     setLoadingLoads(true);
     const { data } = await supabase
       .from("loads")
-      .select("*")
+      .select(LOAD_SAFE_COLUMNS)
       .eq("shipper_id", profile.id)
       .order("created_at", { ascending: false });
 
@@ -571,13 +575,16 @@ export function ShipperDashboard({
           ),
         );
         const { data: drivers } = driverIds.length
-          ? await supabase
-              .from("users")
-              .select("id, full_name")
-              .in("id", driverIds)
+          ? await supabase.rpc("get_assigned_driver_profiles", {
+              p_driver_ids: driverIds,
+            })
           : { data: [] as Array<{ id: string; full_name: string }> };
+        const driverRows = (drivers || []) as Array<{
+          id: string;
+          full_name: string;
+        }>;
         const names = new Map(
-          (drivers || []).map((item) => [item.id, item.full_name]),
+          driverRows.map((item) => [item.id, item.full_name]),
         );
 
         acceptedTransitions.forEach((load) => {
@@ -659,32 +666,36 @@ export function ShipperDashboard({
     }
     setPosting(true);
 
-    const loadData: any = {
-      shipper_id: profile.id,
-      pickup_lat: pickupPoint[0],
-      pickup_lng: pickupPoint[1],
-      drop_lat: dropPoint[0],
-      drop_lng: dropPoint[1],
-      // price is no longer collected, backend default (0) will apply
-      status: "available",
-    };
-
-    // Add city fields if they exist in the database schema
+    let pickupCity: string | null = null;
+    let dropCity: string | null = null;
     try {
-      const pickupCity = findClosestCity(pickupPoint[0], pickupPoint[1]);
-      const dropCity = findClosestCity(dropPoint[0], dropPoint[1]);
-      loadData.pickup_city = pickupCity;
-      loadData.drop_city = dropCity;
+      pickupCity = findClosestCity(pickupPoint[0], pickupPoint[1]);
+      dropCity = findClosestCity(dropPoint[0], dropPoint[1]);
     } catch (e) {
       console.warn("City detection failed, proceeding without city names:", e);
     }
 
-    console.log("Posting load with data:", loadData);
-
-    const { error } = await supabase.from("loads").insert(loadData);
+    const { error } = await supabase.rpc("create_own_load", {
+      p_pickup_lat: pickupPoint[0],
+      p_pickup_lng: pickupPoint[1],
+      p_drop_lat: dropPoint[0],
+      p_drop_lng: dropPoint[1],
+      p_price: Number(
+        (haversineDistance(pickupPoint, dropPoint) * LOAD_RATE_PER_KM).toFixed(2),
+      ),
+      p_cargo_weight: Number(cargoWeight),
+      p_pickup_city: pickupCity,
+      p_drop_city: dropCity,
+    });
     if (error) {
       console.error("Database error:", error);
-      toast("Failed to post load: " + error.message, "error");
+      const schemaMessage = error.message.toLowerCase();
+      toast(
+        schemaMessage.includes("cargo_weight") || schemaMessage.includes("schema cache")
+          ? "Cargo weight column is missing. Run database/supabase-load-details-migration.sql in Supabase, then retry."
+          : "Failed to post load: " + error.message,
+        "error",
+      );
     } else {
       toast("Load posted successfully!", "success");
       speakFeedback({
@@ -696,16 +707,16 @@ export function ShipperDashboard({
       setDropPoint(null);
       setPickupCity("");
       setDropCity("");
+      setCargoWeight("");
       setTab("active");
     }
     setPosting(false);
   }
 
   async function markDelivered(load: Load) {
-    const { error } = await supabase
-      .from("loads")
-      .update({ status: "delivered" })
-      .eq("id", load.id);
+    const { error } = await supabase.rpc("shipper_mark_own_load_delivered", {
+      p_load_id: load.id,
+    });
     if (error) toast("Failed to update: " + error.message, "error");
     else {
       toast("Marked as delivered!", "success");
@@ -765,14 +776,17 @@ export function ShipperDashboard({
   const loadStatusSnapshotRef = useRef<Record<string, Load["status"]>>({});
   const loadStatusHydratedRef = useRef(false);
 
-  async function fetchDriver(id: string) {
-    if (driverProfiles[id]) return; // already fetched
-    const { data } = await supabase
-      .from("users")
-      .select("*")
-      .eq("id", id)
-      .maybeSingle();
-    if (data) setDriverProfiles((p) => ({ ...p, [id]: data }));
+  async function fetchDriver(id: string, refresh = false) {
+    if (driverProfiles[id] && !refresh) return;
+    const { data, error } = await supabase.rpc(
+      "get_assigned_driver_profiles",
+      { p_driver_ids: [id] },
+    );
+    if (error) {
+      console.error("Unable to load assigned driver details:", error);
+      return;
+    }
+    if (data?.[0]) setDriverProfiles((p) => ({ ...p, [id]: data[0] }));
   }
 
   async function fetchDriverRatings(driverIds: string[]) {
@@ -781,23 +795,21 @@ export function ShipperDashboard({
       return;
     }
 
-    const { data } = await supabase
-      .from("ratings")
-      .select("driver_id, rating")
-      .in("driver_id", driverIds);
-
-    const totals = new Map<string, { sum: number; count: number }>();
-    (data || []).forEach((row) => {
-      const current = totals.get(row.driver_id) || { sum: 0, count: 0 };
-      current.sum += Number(row.rating || 0);
-      current.count += 1;
-      totals.set(row.driver_id, current);
-    });
+    const { data, error } = await supabase.rpc(
+      "get_profile_rating_summaries",
+      { p_driver_ids: driverIds },
+    );
+    if (error) {
+      toast("Failed to load driver rating summaries: " + error.message, "error");
+      return;
+    }
 
     const next: Record<string, number> = {};
+    ((data || []) as ProfileRatingSummary[]).forEach((row) => {
+      next[row.profile_id] = Number(row.average_rating);
+    });
     driverIds.forEach((id) => {
-      const bucket = totals.get(id);
-      next[id] = bucket ? bucket.sum / Math.max(bucket.count, 1) : 0;
+      if (next[id] === undefined) next[id] = 0;
     });
 
     setDriverRatingsById(next);
@@ -846,89 +858,62 @@ export function ShipperDashboard({
   async function fetchRecruitDrivers() {
     setLoadingDrivers(true);
 
-    let candidates: DriverCandidate[] = [];
+    const { data: usersData, error: usersError } = await supabase.rpc(
+      "list_active_driver_candidates",
+    );
 
-    const { data: driversTableData, error: driversTableError } = await supabase
-      .from("drivers")
-      .select("*")
-      .eq("status", "Active");
-
-    if (!driversTableError && Array.isArray(driversTableData)) {
-      candidates = driversTableData.map((row: any) => ({
-        id: row.id || row.driver_id,
-        full_name: row.full_name || row.name || "Unknown",
-        phone: row.phone || row.phone_number || "",
-        truck_type: row.truck_type || row.vehicle_type,
-        truck_capacity: row.truck_capacity || row.capacity,
-        preferred_locations: row.preferred_locations || row.current_location,
-        license_number: row.license_number,
-        current_lat: row.current_lat,
-        current_lng: row.current_lng,
-        approval_status: "active",
-        availability_status: String(
-          row.availability_status || row.availability || "offline",
-        )
-          .toLowerCase()
-          .includes("on")
-          ? "online"
-          : "offline",
-        rating: Number(row.driver_rating || row.rating || 0),
-      }));
-    } else {
-      const { data: usersData, error: usersError } = await supabase
-        .from("users")
-        .select("*")
-        .eq("role", "driver")
-        .eq("approval_status", "active");
-
-      if (usersError) {
-        toast("Failed to load drivers: " + usersError.message, "error");
-        setDriverCandidates([]);
-        setLoadingDrivers(false);
-        return;
-      }
-
-      const driverIds = (usersData || []).map((row: any) => row.id);
-      const { data: ratingsData } = driverIds.length
-        ? await supabase
-            .from("ratings")
-            .select("driver_id, rating")
-            .in("driver_id", driverIds)
-        : { data: [] as Array<{ driver_id: string; rating: number }> };
-
-      const ratingsMap = new Map<string, { total: number; count: number }>();
-      (ratingsData || []).forEach((row) => {
-        const current = ratingsMap.get(row.driver_id) || { total: 0, count: 0 };
-        current.total += Number(row.rating || 0);
-        current.count += 1;
-        ratingsMap.set(row.driver_id, current);
-      });
-
-      candidates = (usersData || []).map((row: any) => {
-        const ratingStats = ratingsMap.get(row.id);
-        const averageRating = ratingStats
-          ? ratingStats.total / Math.max(ratingStats.count, 1)
-          : 0;
-
-        const hasLiveLocation =
-          row.current_lat != null && row.current_lng != null;
-
-        return {
-          id: row.id,
-          full_name: row.full_name || "Unknown",
-          phone: row.phone || "",
-          truck_type: row.truck_type,
-          truck_capacity: row.truck_capacity,
-          preferred_locations: row.preferred_locations,
-          license_number: row.license_number,
-          current_lat: row.current_lat,
-          current_lng: row.current_lng,
-          approval_status: row.approval_status,
-          availability_status: hasLiveLocation ? "online" : "offline",
-          rating: averageRating,
-        } as DriverCandidate;
-      });
+    if (usersError) {
+      toast("Failed to load drivers: " + usersError.message, "error");
+      setDriverCandidates([]);
+      setLoadingDrivers(false);
+      return;
     }
+
+    const driverIds = (usersData || []).map((row: any) => row.id);
+    const { data: ratingsData, error: ratingsError } = driverIds.length
+      ? await supabase.rpc("get_profile_rating_summaries", {
+          p_driver_ids: driverIds,
+        })
+      : { data: [], error: null };
+    if (ratingsError) {
+      toast("Failed to load driver rating summaries: " + ratingsError.message, "error");
+    }
+
+    const ratingsMap = new Map<string, number>(
+      ((ratingsData || []) as ProfileRatingSummary[]).map(
+        (row): [string, number] => [
+          row.profile_id,
+          Number(row.average_rating),
+        ],
+      ),
+    );
+
+    const candidateRows = (usersData || []) as Array<{
+      id: string;
+      full_name: string | null;
+      truck_type: string | null;
+      truck_capacity: string | null;
+      preferred_locations: string | null;
+      availability_status: string;
+    }>;
+    const candidates: DriverCandidate[] = candidateRows.map((row) => {
+      const averageRating = ratingsMap.get(row.id) || 0;
+
+      return {
+        id: row.id,
+        full_name: row.full_name || "Unknown",
+        phone: "",
+        truck_type: row.truck_type || undefined,
+        truck_capacity: row.truck_capacity || undefined,
+        preferred_locations: row.preferred_locations || undefined,
+        current_lat: undefined,
+        current_lng: undefined,
+        approval_status: "active",
+        availability_status:
+          row.availability_status === "online" ? "online" : "offline",
+        rating: averageRating,
+      };
+    });
 
     setDriverCandidates(candidates.filter((item) => Boolean(item.id)));
     setLoadingDrivers(false);
@@ -962,11 +947,10 @@ export function ShipperDashboard({
 
     setRecruitingDriverId(driverId);
 
-    const { error: assignError } = await supabase
-      .from("loads")
-      .update({ driver_id: driverId, status: "assigned" })
-      .eq("id", loadId)
-      .eq("shipper_id", profile.id);
+    const { error: assignError } = await supabase.rpc("invite_driver_to_load", {
+      p_load_id: loadId,
+      p_driver_id: driverId,
+    });
 
     if (assignError) {
       toast("Failed to assign load: " + assignError.message, "error");
@@ -974,42 +958,17 @@ export function ShipperDashboard({
       return;
     }
 
-    const { error } = await supabase.from("driver_recruitments").insert({
-      shipper_id: profile.id,
-      driver_id: driverId,
-      load_id: loadId,
-      status: "pending",
-    });
-
-    if (error) {
-      const missingRecruitmentTable =
-        error.message.includes("public.driver_recruitments") ||
-        error.message.toLowerCase().includes("schema cache");
-
-      if (missingRecruitmentTable) {
-        toast(
-          "Load assigned to driver. Run recruitment migration SQL to enable driver_recruitments tracking.",
-          "info",
-        );
-      } else {
-        toast(
-          "Load assigned, but recruitment log failed: " + error.message,
-          "info",
-        );
-      }
-    }
-
     const recruitedDriver = driverCandidates.find(
       (item) => item.id === driverId,
     );
     toast(
-      `Load assigned to ${recruitedDriver?.full_name || "selected driver"}. Driver can now accept it from dashboard.`,
+      `Invitation sent to ${recruitedDriver?.full_name || "selected driver"}. The load remains available until the driver accepts it.`,
       "success",
     );
     speakFeedback({
-      en: "Driver recruited and load assigned successfully.",
-      hi: "ड्राइवर भर्ती कर लिया गया है और लोड असाइन कर दिया गया है।",
-      te: "డ్రైవర్ ఎంపిక అయి లోడ్ విజయవంతంగా అసైన్ చేయబడింది.",
+      en: "Driver invitation sent successfully.",
+      hi: "ड्राइवर को आमंत्रण सफलतापूर्वक भेजा गया।",
+      te: "డ్రైవర్ ఆహ్వానం విజయవంతంగా పంపబడింది.",
     });
 
     closeAssignModal();
@@ -1017,7 +976,7 @@ export function ShipperDashboard({
     setRecruitingDriverId(null);
   }
 
-  // whenever loads change, fetch missing driver profiles for active and history loads
+  // Load profile details for history, but track live locations only for active loads.
   useEffect(() => {
     const driverIds = Array.from(
       new Set(
@@ -1026,42 +985,31 @@ export function ShipperDashboard({
           .filter(Boolean) as string[],
       ),
     );
+    const activeDriverIds = Array.from(
+      new Set(
+        activeLoads
+          .map((item) => item.driver_id)
+          .filter(Boolean) as string[],
+      ),
+    );
 
-    trackedDriverIdsRef.current = driverIds;
+    const activeDriverIdSet = new Set(activeDriverIds);
+    const noLongerActiveDriverIds = trackedDriverIdsRef.current.filter(
+      (id) => !activeDriverIdSet.has(id),
+    );
+    trackedDriverIdsRef.current = activeDriverIds;
+    noLongerActiveDriverIds.forEach((id) => void fetchDriver(id, true));
     driverIds.forEach((id) => fetchDriver(id));
     fetchDriverRatings(driverIds);
   }, [activeLoads, historyLoads]);
 
   useEffect(() => {
-    const channel = supabase
-      .channel(`shipper-driver-locations-${profile.id}`)
-      .on(
-        "postgres_changes",
-        {
-          event: "UPDATE",
-          schema: "public",
-          table: "users",
-        },
-        (payload: any) => {
-          const updatedUser = payload.new as UserProfile | undefined;
-          if (!updatedUser?.id) return;
-          if (!trackedDriverIdsRef.current.includes(updatedUser.id)) return;
-
-          setDriverProfiles((prev) => ({
-            ...prev,
-            [updatedUser.id]: {
-              ...(prev[updatedUser.id] || updatedUser),
-              ...updatedUser,
-            },
-          }));
-        },
-      )
-      .subscribe();
-
-    return () => {
-      supabase.removeChannel(channel);
+    const refreshDriverLocations = () => {
+      trackedDriverIdsRef.current.forEach((id) => void fetchDriver(id, true));
     };
-  }, [profile.id]);
+    const timer = window.setInterval(refreshDriverLocations, 15000);
+    return () => window.clearInterval(timer);
+  }, []);
 
   useEffect(() => {
     if (tab === "recruit") {
@@ -1079,11 +1027,9 @@ export function ShipperDashboard({
   }, [tab, selectedLoad, activeLoads]);
 
   async function cancelLoad(load: Load) {
-    const { error } = await supabase
-      .from("loads")
-      .delete()
-      .eq("id", load.id)
-      .eq("shipper_id", profile.id);
+    const { error } = await supabase.rpc("cancel_own_available_load", {
+      p_load_id: load.id,
+    });
     if (error) {
       toast("Failed to cancel load: " + error.message, "error");
     } else {
@@ -1201,12 +1147,10 @@ export function ShipperDashboard({
       [load.id]: { ...prev[load.id], submitting: true },
     }));
 
-    const { error } = await supabase.from("ratings").insert({
-      load_id: load.id,
-      driver_id: load.driver_id,
-      shipper_id: profile.id,
-      rating: score,
-      comment: comment.trim() || null,
+    const { error } = await supabase.rpc("submit_own_load_rating", {
+      p_load_id: load.id,
+      p_rating: score,
+      p_comment: comment.trim() || null,
     });
 
     if (error) {
@@ -1475,6 +1419,31 @@ export function ShipperDashboard({
                     </button>
                   </div>
 
+                  <div>
+                    <label className="block text-sm font-medium mb-2">
+                      Cargo weight (tons)
+                    </label>
+                    <input
+                      className="input-field"
+                      type="number"
+                      min="0.1"
+                      step="0.1"
+                      required
+                      placeholder="Enter load weight"
+                      value={cargoWeight}
+                      onChange={(e) => setCargoWeight(e.target.value)}
+                    />
+                  </div>
+
+                  <div className="rounded-xl bg-brand-50 dark:bg-brand-900/20 px-4 py-3 text-sm">
+                    <p className="font-semibold">Rate: ₹{LOAD_RATE_PER_KM}/km</p>
+                    <p className="text-xs text-[rgb(var(--muted))] mt-1">
+                      {pickupPoint && dropPoint
+                        ? `Estimated load price: ₹${Math.round(haversineDistance(pickupPoint, dropPoint) * LOAD_RATE_PER_KM).toLocaleString("en-IN")}`
+                        : "Select pickup and drop points to calculate price."}
+                    </p>
+                  </div>
+
                   <button
                     type="submit"
                     className="btn-primary w-full flex items-center justify-center gap-2"
@@ -1545,6 +1514,25 @@ export function ShipperDashboard({
                         </div>
                       </div>
 
+                      <div className="grid grid-cols-2 gap-4 mb-4">
+                        <div className="p-3 rounded-xl bg-brand-50 dark:bg-brand-900/20">
+                          <p className="text-xs text-[rgb(var(--muted))] mb-1">
+                            Cargo weight
+                          </p>
+                          <p className="text-sm font-semibold">
+                            {load.cargo_weight || "N/A"} tons
+                          </p>
+                        </div>
+                        <div className="p-3 rounded-xl bg-emerald-50 dark:bg-emerald-900/20">
+                          <p className="text-xs text-[rgb(var(--muted))] mb-1">
+                            Load price
+                          </p>
+                          <p className="text-sm font-semibold text-emerald-700 dark:text-emerald-400">
+                            ₹{Math.round(Number(load.price || 0)).toLocaleString("en-IN")}
+                          </p>
+                        </div>
+                      </div>
+
                       {/* driver info */}
                       {load.driver_id && driverProfiles[load.driver_id] && (
                         <div className="mb-4 p-3 rounded-xl bg-zinc-50 dark:bg-zinc-800">
@@ -1582,9 +1570,7 @@ export function ShipperDashboard({
 
                       {/* actions */}
                       <div className="flex gap-2">
-                        {(load.status === "available" ||
-                          load.status === "assigned" ||
-                          load.status === "in_transit") && (
+                        {load.status === "available" && !load.driver_id && (
                           <button
                             onClick={() => cancelLoad(load)}
                             className="btn-secondary flex-1 text-sm py-2"
@@ -1665,12 +1651,14 @@ export function ShipperDashboard({
                         </div>
                       )}
                       <div className="mt-2 flex gap-2">
-                        <button
-                          onClick={() => cancelLoad(load)}
-                          className="btn-secondary text-xs py-1 px-2"
-                        >
-                          {t("cancel")}
-                        </button>
+                        {load.status === "available" && !load.driver_id && (
+                          <button
+                            onClick={() => cancelLoad(load)}
+                            className="btn-secondary text-xs py-1 px-2"
+                          >
+                            {t("cancel")}
+                          </button>
+                        )}
                         {load.status === "in_transit" && (
                           <button
                             onClick={() => markDelivered(load)}
@@ -1854,7 +1842,9 @@ export function ShipperDashboard({
                       <div className="flex items-center justify-between mb-3">
                         <div>
                           <p className="text-sm font-semibold">
-                            #{load.id.slice(0, 8)}
+                            {load.driver_id && driverProfiles[load.driver_id]
+                              ? driverProfiles[load.driver_id].full_name
+                              : t("driverLabel")}
                           </p>
                           <p className="text-xs text-[rgb(var(--muted))]">
                             {new Date(load.created_at).toLocaleDateString(

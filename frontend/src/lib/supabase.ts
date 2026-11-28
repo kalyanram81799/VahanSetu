@@ -19,7 +19,7 @@ export interface UserProfile {
   role: UserRole
   full_name: string
   phone: string
-  password?: string
+
   created_at: string
   // Approval / status
   approval_status?: ApprovalStatus
@@ -75,8 +75,13 @@ export interface Load {
   required_vehicle_type?: string
   customer_name?: string
   customer_phone?: string
+  trafficHotspotCount?: number
+  accidentZoneCount?: number
   created_at: string
 }
+
+export const LOAD_SAFE_COLUMNS =
+  'id, shipper_id, driver_id, pickup_lat, pickup_lng, pickup_city, drop_lat, drop_lng, drop_city, status, price, cargo_type, cargo_weight, required_vehicle_type, created_at'
 
 export interface Rating {
   id: string
@@ -86,6 +91,12 @@ export interface Rating {
   rating: number
   comment?: string
   created_at: string
+}
+
+export interface ProfileRatingSummary {
+  profile_id: string
+  average_rating: number
+  rating_count: number
 }
 
 export type RecruitmentStatus = 'pending' | 'accepted' | 'rejected'

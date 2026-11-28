@@ -15,7 +15,6 @@ CREATE TABLE public.users (
   role TEXT NOT NULL CHECK (role IN ('driver', 'shipper', 'admin')),
   full_name TEXT NOT NULL DEFAULT '',
   phone TEXT NOT NULL DEFAULT '',
-  password TEXT NOT NULL, -- Store password in plain text (not recommended for production)
   created_at TIMESTAMPTZ DEFAULT NOW(),
   -- Driver fields
   truck_type TEXT,
@@ -65,6 +64,11 @@ CREATE TABLE public.loads (
   status TEXT NOT NULL DEFAULT 'available'
     CHECK (status IN ('available', 'assigned', 'in_transit', 'delivered')),
   price NUMERIC NOT NULL DEFAULT 0,
+  cargo_type TEXT,
+  cargo_weight NUMERIC,
+  required_vehicle_type TEXT,
+  customer_name TEXT,
+  customer_phone TEXT,
   created_at TIMESTAMPTZ DEFAULT NOW()
 );
 

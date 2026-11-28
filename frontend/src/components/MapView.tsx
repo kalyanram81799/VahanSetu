@@ -43,6 +43,7 @@ interface Props {
     trips: number;
     center: [number, number];
   }>;
+  routeGeometry?: [number, number][];
 }
 
 const TRAFFIC_HOTSPOTS: Array<{ center: [number, number]; radius: number }> = [
@@ -71,6 +72,7 @@ export function MapView({
   showAccidentZones = false,
   showDemandHeatmap = false,
   workHeatZones = [],
+  routeGeometry,
 }: Props) {
   const mapRef = useRef<L.Map | null>(null);
   const containerRef = useRef<HTMLDivElement>(null);
@@ -202,7 +204,7 @@ export function MapView({
           icon: makeIcon("#f59e0b", "🏁"),
         }).addTo(map);
         const line = L.polyline(
-          [
+          routeGeometry ?? [
             [load.pickup_lat, load.pickup_lng],
             [load.drop_lat, load.drop_lng],
           ],
@@ -267,6 +269,7 @@ export function MapView({
     showAccidentZones,
     showDemandHeatmap,
     workHeatZones,
+    routeGeometry,
   ]);
 
   return (

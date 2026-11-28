@@ -61,22 +61,6 @@ function StepIndicator({
   );
 }
 
-async function createAuditLog(
-  action: string,
-  targetUserId: string,
-  targetUserName: string,
-  details: string,
-) {
-  await supabase.from("audit_logs").insert({
-    admin_id: "system",
-    admin_name: "System",
-    action,
-    target_user_id: targetUserId,
-    target_user_name: targetUserName,
-    details,
-  });
-}
-
 export function RoleSetup({ profile, onComplete }: Props) {
   const { t } = useTranslation();
   const navigate = useNavigate();
@@ -108,9 +92,7 @@ export function RoleSetup({ profile, onComplete }: Props) {
   const [businessAddress, setBusinessAddress] = useState("");
 
   function handleBackToHome() {
-    localStorage.removeItem("user");
-    window.dispatchEvent(new Event("auth-change"));
-    navigate("/", { replace: true });
+    navigate(-1);
   }
 
   // Admin — no setup needed
@@ -186,42 +168,31 @@ export function RoleSetup({ profile, onComplete }: Props) {
   async function submitDriverProfile() {
     setLoading(true);
     setError("");
-    const updates = {
-      truck_type: truckType,
-      truck_capacity: truckCapacity,
-      truck_number: truckNumber.trim().toUpperCase(),
-      license_number: licenseNumber.trim().toUpperCase(),
-      experience_years: experienceYears,
-      preferred_routes: preferredRoutes,
-      preferred_locations: JSON.stringify(preferredLocations),
-      license_status: "pending",
-      license_submitted: true,
-      license_submitted_at: new Date().toISOString(),
-      approval_status: "pending_review",
-    };
-    const { error: updateErr } = await supabase
-      .from("users")
-      .update(updates)
-      .eq("id", profile.id);
-    if (updateErr) {
-      setError(updateErr.message);
-      setLoading(false);
-      return;
-    }
-    await createAuditLog(
-      "license_submitted",
-      profile.id,
-      profile.full_name,
-      `Driver ${profile.full_name} submitted licence ${licenseNumber.trim().toUpperCase()} for approval. Awaiting admin review.`,
-    );
-    const storedUser = localStorage.getItem("user");
-    if (storedUser)
-      localStorage.setItem(
-        "user",
-        JSON.stringify({ ...JSON.parse(storedUser), ...updates }),
+    try {
+      const { data: updatedProfile, error: updateErr } = await supabase.rpc(
+        "submit_own_driver_profile",
+        {
+          p_truck_type: truckType,
+          p_truck_capacity: truckCapacity,
+          p_truck_number: truckNumber.trim().toUpperCase(),
+          p_license_number: licenseNumber.trim().toUpperCase(),
+          p_experience_years: experienceYears,
+          p_preferred_routes: preferredRoutes,
+          p_preferred_locations: JSON.stringify(preferredLocations),
+        },
       );
-    setLoading(false);
-    onComplete();
+      if (updateErr) throw updateErr;
+      if (!updatedProfile) {
+        throw new Error("The authenticated profile could not be updated.");
+      }
+      setLoading(false);
+      onComplete();
+    } catch (err) {
+      const message =
+        err instanceof Error ? err.message : "Unable to save driver profile.";
+      setError(message);
+      setLoading(false);
+    }
   }
 
   /* ── SHIPPER HELPERS ── */
@@ -250,36 +221,28 @@ export function RoleSetup({ profile, onComplete }: Props) {
   async function submitShipperProfile() {
     setLoading(true);
     setError("");
-    const updates = {
-      company_name: companyName.trim(),
-      gst_number: gstNumber.trim().toUpperCase(),
-      cargo_types: cargoTypes,
-      business_address: businessAddress.trim(),
-      approval_status: "pending_review",
-    };
-    const { error: updateErr } = await supabase
-      .from("users")
-      .update(updates)
-      .eq("id", profile.id);
-    if (updateErr) {
-      setError(updateErr.message);
-      setLoading(false);
-      return;
-    }
-    await createAuditLog(
-      "shipper_registered",
-      profile.id,
-      profile.full_name,
-      `Shipper ${profile.full_name} registered company "${companyName.trim()}" and is pending admin approval.`,
-    );
-    const storedUser = localStorage.getItem("user");
-    if (storedUser)
-      localStorage.setItem(
-        "user",
-        JSON.stringify({ ...JSON.parse(storedUser), ...updates }),
+    try {
+      const { data: updatedProfile, error: updateErr } = await supabase.rpc(
+        "submit_own_shipper_profile",
+        {
+          p_company_name: companyName.trim(),
+          p_gst_number: gstNumber.trim().toUpperCase(),
+          p_cargo_types: cargoTypes,
+          p_business_address: businessAddress.trim(),
+        },
       );
-    setLoading(false);
-    onComplete();
+      if (updateErr) throw updateErr;
+      if (!updatedProfile) {
+        throw new Error("The authenticated profile could not be updated.");
+      }
+      setLoading(false);
+      onComplete();
+    } catch (err) {
+      const message =
+        err instanceof Error ? err.message : "Unable to save shipper profile.";
+      setError(message);
+      setLoading(false);
+    }
   }
 
   /* ═══════════════════════════════════
